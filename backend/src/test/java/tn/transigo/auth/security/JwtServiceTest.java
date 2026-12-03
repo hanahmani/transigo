@@ -21,17 +21,17 @@ class JwtServiceTest {
 
         String token = service.generer(u);
 
-        assertEquals("client@transigo.tn", service.extraireEmail(token));
+        assertEquals("1", service.extraireSujet(token));
     }
 
     @Test
     void refuseUnTokenFalsifie() {
         Utilisateur u = new Utilisateur();
-        u.setEmail("client@transigo.tn");
+        u.setId(2L);
         u.setRole(Role.CLIENT);
         String token = service.generer(u) + "x";
 
-        assertThrows(JwtException.class, () -> service.extraireEmail(token));
+        assertThrows(JwtException.class, () -> service.extraireSujet(token));
     }
 
     @Test

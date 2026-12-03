@@ -1,6 +1,7 @@
 package tn.transigo.utilisateur.dto;
 
 import tn.transigo.utilisateur.Role;
+import tn.transigo.utilisateur.StatutCompte;
 import tn.transigo.utilisateur.Utilisateur;
 
 import java.time.Instant;
@@ -8,16 +9,18 @@ import java.time.Instant;
 /** Ce qui est renvoyé au frontend : jamais le mot de passe. */
 public record UtilisateurDto(
         Long id,
+        String prenom,
         String nom,
         String email,
         String telephone,
-        String entreprise,
+        boolean telephoneVerifie,
         Role role,
-        boolean actif,
+        StatutCompte statut,
+        String langue,
         Instant creeLe
 ) {
     public static UtilisateurDto from(Utilisateur u) {
-        return new UtilisateurDto(u.getId(), u.getNom(), u.getEmail(), u.getTelephone(),
-                u.getEntreprise(), u.getRole(), u.isActif(), u.getCreeLe());
+        return new UtilisateurDto(u.getId(), u.getPrenom(), u.getNom(), u.getEmail(), u.getTelephone(),
+                u.isTelephoneVerifie(), u.getRole(), u.getStatut(), u.getLangue(), u.getCreeLe());
     }
 }

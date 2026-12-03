@@ -77,3 +77,12 @@ export function messageErreur(err: unknown): string {
   }
   return "Une erreur inattendue est survenue.";
 }
+
+/** Code d'erreur métier renvoyé par l'API (ex. "TELEPHONE_NON_VERIFIE"), s'il y en a un. */
+export function codeErreur(err: unknown): string | null {
+  if (err instanceof AxiosError) {
+    const data = err.response?.data as { code?: string } | undefined;
+    return data?.code ?? null;
+  }
+  return null;
+}

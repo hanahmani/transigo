@@ -1,41 +1,46 @@
 package tn.transigo.admin;
 
-import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import tn.transigo.commun.exception.ApiException;
-import tn.transigo.utilisateur.Role;
-import tn.transigo.utilisateur.Utilisateur;
-import tn.transigo.utilisateur.UtilisateurRepository;
-import tn.transigo.utilisateur.dto.UtilisateurDto;
-
-import java.util.List;
+import tn.transigo.transporteur.DossierDtos.DossierDto;
+import tn.transigo.transporteur.DossierDtos.PageDto;
+import tn.transigo.transporteur.DossierDtos.RefusRequest;
+import tn.transigo.transporteur.DossierDtos.TransporteurResumeDto;
+import tn.transigo.utilisateur.StatutCompte;
 
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
-    private final UtilisateurRepository repository;
+    private final AdminTransporteurService service;
 
-    public AdminController(UtilisateurRepository repository) {
-        this.repository = repository;
+    public AdminController(AdminTransporteurService service) {
+        this.service = service;
     }
 
-    /** Transporteurs inscrits qui attendent la validation de leur compte. */
-    @GetMapping("/transporteurs/en-attente")
-    public List<UtilisateurDto> transporteursEnAttente() {
-        return repository.findByRoleAndActifFalseOrderByCreeLeAsc(Role.TRANSPORTEUR)
-                .stream()
-                .map(UtilisateurDto::from)
-                .toList();
+    /** Liste paginée des transporteurs par statut (par défaut : en attente de validation). */
+    @GetMapping("/transporteurs")
+    public PageDto<TransporteurResumeDto> transporteurs(
+            @RequestParam(defaultValue = "EN_ATTENTE_VALIDATION") StatutCompte statut,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int taille) {
+        return service.lister(statut, page, taille);
     }
 
-    @PutMapping("/utilisateurs/{id}/valider")
-    public UtilisateurDto valider(@PathVariable Long id) {
-        Utilisateur u = repository.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
-        u.setActif(true);
-        return UtilisateurDto.from(repository.save(u));
+    @GetMapping("/transporteurs/{id}")
+    public DossierDto transporteur(@PathVariable Long id) {
+        return service.detail(id);
+    }
+
+    @PutMapping("/transporteurs/{id}/valider")
+    public DossierDto valider(@PathVariable Long id) {
+        return service.valider(id);
+    }
+
+    @PutMapping("/transporteurs/{id}/refuser")
+    public DossierDto refuser(@PathVariable Long id, @Valid @RequestBody RefusRequest req) {
+        return service.refuser(id, req.motif());
     }
 }

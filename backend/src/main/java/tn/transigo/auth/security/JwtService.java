@@ -28,9 +28,8 @@ public class JwtService {
     public String generer(Utilisateur u) {
         Date maintenant = new Date();
         return Jwts.builder()
-                .subject(u.getEmail())
-                .claim("uid", u.getId())
-                .claim("role", u.getRole().name())
+                .subject(String.valueOf(u.getId()))   // l'email est facultatif : le sujet est l'id
+                                .claim("role", u.getRole().name())
                 .issuedAt(maintenant)
                 .expiration(new Date(maintenant.getTime() + expirationMs))
                 .signWith(cle)
@@ -38,7 +37,7 @@ public class JwtService {
     }
 
     /** Lève une JwtException si le token est invalide ou expiré. */
-    public String extraireEmail(String token) {
+    public String extraireSujet(String token) {
         return Jwts.parser()
                 .verifyWith(cle)
                 .build()

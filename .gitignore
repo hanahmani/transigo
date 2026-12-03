@@ -16,3 +16,7 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# Fichiers envoyés par les utilisateurs
+uploads/
+backend/uploads/

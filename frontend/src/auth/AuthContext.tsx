@@ -1,21 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, rafraichirSession, SESSION_EXPIREE, setAccessToken } from "../api/client";
-import type { AuthResponse, Role, Utilisateur } from "../types";
-
-export interface InscriptionData {
-  nom: string;
-  email: string;
-  telephone: string;
-  entreprise: string;
-  motDePasse: string;
-  role: Exclude<Role, "ADMIN">;
-}
+import type { AuthResponse, Utilisateur } from "../types";
 
 interface AuthContextValue {
   utilisateur: Utilisateur | null;
   chargement: boolean;
-  connexion: (email: string, motDePasse: string) => Promise<Utilisateur>;
-  inscription: (data: InscriptionData) => Promise<AuthResponse>;
+  /** identifiant = numéro de téléphone ou email */
+  connexion: (identifiant: string, motDePasse: string) => Promise<Utilisateur>;
+  /** Ouvre la session reçue après la vérification du code SMS. */
+  ouvrirSession: (data: AuthResponse) => void;
+  /** Relit le profil (ex. après la validation du compte par l'administrateur). */
+  recharger: () => Promise<void>;
   deconnexion: () => Promise<void>;
 }
 
@@ -42,20 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_EXPIREE, surExpiration);
   }, []);
 
-  const connexion = useCallback(async (email: string, motDePasse: string) => {
-    const { data } = await api.post<AuthResponse>("/auth/connexion", { email, motDePasse });
+  const ouvrirSession = useCallback((data: AuthResponse) => {
     setAccessToken(data.token);
     setUtilisateur(data.utilisateur);
-    return data.utilisateur;
   }, []);
 
-  const inscription = useCallback(async (form: InscriptionData) => {
-    const { data } = await api.post<AuthResponse>("/auth/inscription", form);
-    if (data.token) {
-      setAccessToken(data.token);
-      setUtilisateur(data.utilisateur);
-    }
-    return data;
+  const connexion = useCallback(async (identifiant: string, motDePasse: string) => {
+    const { data } = await api.post<AuthResponse>("/auth/connexion", { identifiant, motDePasse });
+    ouvrirSession(data);
+    return data.utilisateur;
+  }, [ouvrirSession]);
+
+  const recharger = useCallback(async () => {
+    const { data } = await api.get<Utilisateur>("/utilisateurs/moi");
+    setUtilisateur(data);
   }, []);
 
   const deconnexion = useCallback(async () => {
@@ -69,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ utilisateur, chargement, connexion, inscription, deconnexion }}>
+    <AuthContext.Provider value={{ utilisateur, chargement, connexion, ouvrirSession, recharger, deconnexion }}>
       {children}
     </AuthContext.Provider>
   );
