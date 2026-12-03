@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: transigo
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/transigo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:transigo}
+    password: ${DB_PASSWORD:transigo123}
+  jpa:
+    hibernate:
+      ddl-auto: none        # le schéma est géré uniquement par Flyway
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  jwt:
+    # 32 caractères minimum. En production : variable d'environnement JWT_SECRET.
+    secret: ${JWT_SECRET:dev-transigo-secret-a-changer-en-production-2026}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 h
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  admin:
+    # Compte administrateur créé au premier démarrage s'il n'existe aucun admin
+    email: ${ADMIN_EMAIL:admin@transigo.tn}
+    password: ${ADMIN_PASSWORD:Admin@2026}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

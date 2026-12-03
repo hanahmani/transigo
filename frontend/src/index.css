@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Couleurs de la charte Transigo (logo bleu marine et orange) */
+@theme {
+  --color-navy-50: #eef3fb;
+  --color-navy-100: #d6e1f4;
+  --color-navy-600: #1a3f8f;
+  --color-navy-700: #12358a;
+  --color-navy-800: #0b2a6b;
+  --color-navy-900: #0a1f4d;
+  --color-brand-50: #fff4ec;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea580c;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}

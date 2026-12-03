@@ -1,0 +1,18 @@
+# Secrets
+.env
+*.env.local
+
+# Backend (Maven / IntelliJ)
+backend/target/
+*.iml
+.idea/
+
+# Frontend (Node / Vite)
+node_modules/
+frontend/dist/
+
+# Éditeurs et système
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

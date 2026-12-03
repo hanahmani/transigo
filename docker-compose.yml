@@ -1,0 +1,64 @@
+# Développement :      docker compose up -d                      -> MySQL + Adminer
+# Tout dans Docker :   docker compose --profile full up -d --build
+name: transigo
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: transigo-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: transigo_db
+      MYSQL_USER: transigo
+      MYSQL_PASSWORD: ${DB_PASSWORD:-transigo123}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer
+    container_name: transigo-adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - mysql
+
+  backend:
+    profiles: ["full"]
+    build: ./backend
+    container_name: transigo-backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/transigo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: transigo
+      DB_PASSWORD: ${DB_PASSWORD:-transigo123}
+      JWT_SECRET: ${JWT_SECRET:-dev-transigo-secret-a-changer-en-production-2026}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@transigo.tn}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
+      CORS_ORIGINS: http://localhost:5173
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    profiles: ["full"]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080/api
+    container_name: transigo-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
