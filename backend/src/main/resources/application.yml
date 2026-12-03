@@ -19,7 +19,9 @@ app:
   jwt:
     # 32 caractères minimum. En production : variable d'environnement JWT_SECRET.
     secret: ${JWT_SECRET:dev-transigo-secret-a-changer-en-production-2026}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 h
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}             # JWT d'accès : 15 min
+    refresh-expiration-days: ${JWT_REFRESH_DAYS:7}         # refresh token : 7 jours
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:false}  # mettre true en production (HTTPS)
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
   admin:

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, TOKEN_KEY } from "../api/client";
+import { api, rafraichirSession, SESSION_EXPIREE, setAccessToken } from "../api/client";
 import type { AuthResponse, Role, Utilisateur } from "../types";
 
 export interface InscriptionData {
@@ -16,7 +16,7 @@ interface AuthContextValue {
   chargement: boolean;
   connexion: (email: string, motDePasse: string) => Promise<Utilisateur>;
   inscription: (data: InscriptionData) => Promise<AuthResponse>;
-  deconnexion: () => void;
+  deconnexion: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -25,22 +25,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
   const [chargement, setChargement] = useState(true);
 
-  // Au démarrage : si un token existe, on récupère le profil pour vérifier qu'il est toujours valide
+  // Au chargement de la page : le cookie de refresh permet de restaurer la session sans se reconnecter
   useEffect(() => {
-    if (!localStorage.getItem(TOKEN_KEY)) {
-      setChargement(false);
-      return;
-    }
-    api
-      .get<Utilisateur>("/utilisateurs/moi")
-      .then((res) => setUtilisateur(res.data))
-      .catch(() => localStorage.removeItem(TOKEN_KEY))
+    rafraichirSession()
+      .then((session) => setUtilisateur(session?.utilisateur ?? null))
       .finally(() => setChargement(false));
+  }, []);
+
+  // Si le renouvellement échoue pendant l'utilisation, on déconnecte proprement
+  useEffect(() => {
+    const surExpiration = () => {
+      setAccessToken(null);
+      setUtilisateur(null);
+    };
+    window.addEventListener(SESSION_EXPIREE, surExpiration);
+    return () => window.removeEventListener(SESSION_EXPIREE, surExpiration);
   }, []);
 
   const connexion = useCallback(async (email: string, motDePasse: string) => {
     const { data } = await api.post<AuthResponse>("/auth/connexion", { email, motDePasse });
-    if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
+    setAccessToken(data.token);
     setUtilisateur(data.utilisateur);
     return data.utilisateur;
   }, []);
@@ -48,14 +52,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const inscription = useCallback(async (form: InscriptionData) => {
     const { data } = await api.post<AuthResponse>("/auth/inscription", form);
     if (data.token) {
-      localStorage.setItem(TOKEN_KEY, data.token);
+      setAccessToken(data.token);
       setUtilisateur(data.utilisateur);
     }
     return data;
   }, []);
 
-  const deconnexion = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
+  const deconnexion = useCallback(async () => {
+    try {
+      await api.post("/auth/deconnexion"); // révoque le refresh token côté serveur
+    } catch {
+      // même si le serveur ne répond pas, on déconnecte localement
+    }
+    setAccessToken(null);
     setUtilisateur(null);
   }, []);
 

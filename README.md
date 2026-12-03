@@ -12,7 +12,7 @@
 | Fonctionnalité | État |
 |---|---|
 | Inscription client / transporteur | ✅ |
-| Connexion avec JWT | ✅ |
+| Connexion avec JWT (15 min) + refresh token (7 jours, rotation) | ✅ |
 | Rôles ADMIN, CLIENT, TRANSPORTEUR et routes protégées | ✅ |
 | Validation des transporteurs par l'administrateur | ✅ |
 | Compte administrateur créé au premier démarrage | ✅ |
@@ -74,9 +74,21 @@ docker compose --profile full up -d --build
 |---|---|---|
 | POST | `/api/auth/inscription` | Public |
 | POST | `/api/auth/connexion` | Public |
+| POST | `/api/auth/refresh` | Cookie de refresh |
+| POST | `/api/auth/deconnexion` | Cookie de refresh |
 | GET | `/api/utilisateurs/moi` | Connecté |
 | GET | `/api/admin/transporteurs/en-attente` | ADMIN |
 | PUT | `/api/admin/utilisateurs/{id}/valider` | ADMIN |
+
+## Sécurité de l'authentification
+
+- **JWT d'accès** valable 15 minutes, gardé **en mémoire** côté frontend (jamais dans localStorage).
+- **Refresh token** valable 7 jours, dans un **cookie HttpOnly** (`SameSite=Strict`, limité à `/api/auth`) : le JavaScript ne peut pas le lire.
+- En base, seul le **hachage SHA-256** du refresh token est stocké.
+- **Rotation** : chaque renouvellement révoque l'ancien token et en délivre un nouveau.
+- **Détection de vol** : si un token déjà utilisé est présenté à nouveau, toutes les sessions de l'utilisateur sont fermées.
+- Le frontend renouvelle le JWT automatiquement sur une erreur 401, puis rejoue la requête.
+- En production : `REFRESH_COOKIE_SECURE=true` (HTTPS obligatoire).
 
 ## Scénario de test
 
@@ -85,6 +97,8 @@ docker compose --profile full up -d --build
 3. Essayez de vous connecter avec le transporteur : la connexion est refusée.
 4. Connectez-vous en **admin** et validez le transporteur.
 5. Le transporteur peut maintenant se connecter.
+6. Rechargez la page (F5) : vous restez connecté grâce au refresh token.
+7. Déconnectez-vous puis rechargez : vous revenez à l'écran de connexion.
 
 ## Structure
 

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.auth.dto.AuthResponse;
 import tn.transigo.auth.dto.ConnexionRequest;
 import tn.transigo.auth.dto.InscriptionRequest;
+import tn.transigo.auth.refresh.RefreshTokenService;
 import tn.transigo.auth.security.JwtService;
 import tn.transigo.commun.exception.ApiException;
 import tn.transigo.utilisateur.Role;
@@ -20,15 +21,25 @@ public class AuthService {
     private final UtilisateurRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
-    public AuthService(UtilisateurRepository repository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UtilisateurRepository repository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, RefreshTokenService refreshTokenService) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+    }
+
+    /**
+     * Résultat d'une authentification : la réponse JSON (avec le JWT d'accès)
+     * et le refresh token, que le contrôleur place dans un cookie HttpOnly.
+     */
+    public record Session(AuthResponse reponse, String refreshToken) {
     }
 
     @Transactional
-    public AuthResponse inscrire(InscriptionRequest req) {
+    public Session inscrire(InscriptionRequest req) {
         if (req.role() == Role.ADMIN) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Ce type de compte ne peut pas être créé à l'inscription");
         }
@@ -50,13 +61,13 @@ public class AuthService {
         repository.save(u);
 
         if (!u.isActif()) {
-            return new AuthResponse(null, UtilisateurDto.from(u),
-                    "Compte créé. Il sera activé après validation par l'administrateur Transigo.");
+            return new Session(new AuthResponse(null, UtilisateurDto.from(u),
+                    "Compte créé. Il sera activé après validation par l'administrateur Transigo."), null);
         }
-        return new AuthResponse(jwtService.generer(u), UtilisateurDto.from(u), "Compte créé avec succès.");
+        return ouvrirSession(u, "Compte créé avec succès.");
     }
 
-    public AuthResponse connecter(ConnexionRequest req) {
+    public Session connecter(ConnexionRequest req) {
         Utilisateur u = repository.findByEmail(req.email().trim().toLowerCase())
                 .filter(x -> passwordEncoder.matches(req.motDePasse(), x.getMotDePasse()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect"));
@@ -65,7 +76,29 @@ public class AuthService {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "Votre compte est en attente de validation par l'administrateur");
         }
-        return new AuthResponse(jwtService.generer(u), UtilisateurDto.from(u), null);
+        return ouvrirSession(u, null);
+    }
+
+    /** Échange un refresh token valide contre un nouveau JWT d'accès et un nouveau refresh token. */
+    public Session rafraichir(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Session expirée, veuillez vous reconnecter");
+        }
+        RefreshTokenService.Rotation rotation = refreshTokenService.renouveler(refreshToken);
+        Utilisateur u = rotation.utilisateur();
+        return new Session(new AuthResponse(jwtService.generer(u), UtilisateurDto.from(u), null),
+                rotation.refreshToken());
+    }
+
+    public void deconnecter(String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoquer(refreshToken);
+        }
+    }
+
+    private Session ouvrirSession(Utilisateur u, String message) {
+        return new Session(new AuthResponse(jwtService.generer(u), UtilisateurDto.from(u), message),
+                refreshTokenService.creer(u));
     }
 
     private static String vide(String s) {

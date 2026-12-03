@@ -7,8 +7,8 @@ export function AppLayout() {
   const { utilisateur, deconnexion } = useAuth();
   const navigate = useNavigate();
 
-  function quitter() {
-    deconnexion();
+  async function quitter() {
+    await deconnexion();
     navigate("/connexion", { replace: true });
   }
 

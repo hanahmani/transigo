@@ -42,6 +42,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@transigo.tn}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
       CORS_ORIGINS: http://localhost:5173
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
     ports:
       - "8080:8080"
     depends_on:
