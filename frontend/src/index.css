@@ -1,18 +1,59 @@
 @import "tailwindcss";
 
-/* Couleurs de la charte Transigo (logo bleu marine et orange) */
+/*
+ * Identité Transigo : la route et le repère du logo.
+ * Bleu nuit pour la structure, orange balise réservé aux actions et à la progression.
+ */
 @theme {
+  --font-sans: "Archivo Variable", "Noto Kufi Arabic Variable", ui-sans-serif, system-ui, sans-serif;
+
   --color-navy-50: #eef3fb;
   --color-navy-100: #d6e1f4;
+  --color-navy-200: #b3c5e8;
+  --color-navy-300: #8aa4d6;
   --color-navy-600: #1a3f8f;
   --color-navy-700: #12358a;
   --color-navy-800: #0b2a6b;
   --color-navy-900: #0a1f4d;
+  --color-navy-950: #071538;
+
   --color-brand-50: #fff4ec;
+  --color-brand-100: #ffe4d1;
+  --color-brand-200: #fed7aa;
   --color-brand-500: #f97316;
   --color-brand-600: #ea580c;
+  --color-brand-700: #c2410c;
+  --color-brand-800: #9a3412;
 }
 
 body {
   @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+/* En arabe, la police coufique passe en premier */
+:root[dir="rtl"] body {
+  font-family: "Noto Kufi Arabic Variable", "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Titres larges, façon panneau routier (axe de largeur d'Archivo) */
+.titre-large {
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+
+/* Marquage au sol de la route de progression */
+.route-marquage {
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.55) 0 10px, transparent 10px 20px);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

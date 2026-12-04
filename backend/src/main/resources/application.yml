@@ -14,6 +14,10 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB      # taille maximale d'un document (CIN, permis, ...)
+      max-request-size: 6MB
 
 app:
   jwt:
@@ -24,6 +28,12 @@ app:
     refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:false}  # mettre true en production (HTTPS)
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  sms:
+    # "console" : mode développement, le SMS (et son code) s'affiche dans la console du backend
+    fournisseur: ${SMS_FOURNISSEUR:console}
+  stockage:
+    # Dossier des fichiers envoyés (documents des transporteurs, plus tard des véhicules)
+    dossier: ${STOCKAGE_DOSSIER:./uploads}
   admin:
     # Compte administrateur créé au premier démarrage s'il n'existe aucun admin
     email: ${ADMIN_EMAIL:admin@transigo.tn}

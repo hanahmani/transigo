@@ -73,7 +73,7 @@ public class RefreshTokenService {
             throw sessionExpiree();
         }
         rt.setRevoque(true);
-        if (rt.estExpire() || !utilisateur.isActif()) {
+        if (rt.estExpire() || !utilisateur.peutSeConnecter()) {
             throw sessionExpiree();
         }
         return new Rotation(utilisateur, creer(utilisateur));

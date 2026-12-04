@@ -7,6 +7,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import tn.transigo.utilisateur.Role;
+import tn.transigo.utilisateur.StatutCompte;
 import tn.transigo.utilisateur.Utilisateur;
 import tn.transigo.utilisateur.UtilisateurRepository;
 
@@ -36,11 +37,12 @@ public class AdminInitializer implements CommandLineRunner {
             return;
         }
         Utilisateur admin = new Utilisateur();
-        admin.setNom("Administrateur Transigo");
+        admin.setPrenom("Admin");
+        admin.setNom("Transigo");
         admin.setEmail(email.toLowerCase());
         admin.setMotDePasse(passwordEncoder.encode(motDePasse));
         admin.setRole(Role.ADMIN);
-        admin.setActif(true);
+        admin.setStatut(StatutCompte.ACTIF);
         repository.save(admin);
         log.info("Compte administrateur créé : {} (changez le mot de passe en production)", email);
     }

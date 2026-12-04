@@ -43,6 +43,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
       CORS_ORIGINS: http://localhost:5173
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-console}
+      STOCKAGE_DOSSIER: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
     ports:
       - "8080:8080"
     depends_on:
@@ -63,3 +67,4 @@ services:
 
 volumes:
   mysql_data:
+  uploads_data:

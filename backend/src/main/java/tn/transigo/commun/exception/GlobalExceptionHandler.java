@@ -7,14 +7,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Toutes les erreurs renvoient un JSON du type { "message": "...", "erreurs": {...} }. */
+/** Toutes les erreurs renvoient un JSON du type { "message": "...", "code": "...", "erreurs": {...} }. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -22,7 +26,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> metier(ApiException e) {
-        return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("message", e.getMessage());
+        if (e.getCode() != null) {
+            corps.put("code", e.getCode());
+        }
+        return ResponseEntity.status(e.getStatus()).body(corps);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -36,6 +45,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> jsonIllisible(HttpMessageNotReadableException e) {
         return ResponseEntity.badRequest().body(Map.of("message", "Requête mal formée"));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> fichierTropGros(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("message", "Fichier trop volumineux (5 Mo maximum)"));
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+            MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<Map<String, Object>> parametreInvalide(Exception e) {
+        return ResponseEntity.badRequest().body(Map.of("message", "Paramètre manquant ou invalide"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
