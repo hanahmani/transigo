@@ -82,7 +82,7 @@ export default function TransporteurDetail() {
         <div className={`${carte} space-y-3 p-4`}>
           <label className="block text-sm font-medium">Motif du refus (visible par le transporteur) *</label>
           <input autoFocus maxLength={255} className={inputClass} value={motif}
-                 placeholder="Ex. La CIN envoyée est illisible, merci de la renvoyer."
+                 placeholder="Ex. La pièce d'identité envoyée est illisible, merci de la renvoyer."
                  onChange={(e) => setMotif(e.target.value)} />
           <div className="flex justify-end gap-2">
             <button className={boutonSecondaire} onClick={() => setRefus(false)}>Annuler</button>

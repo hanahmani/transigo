@@ -26,6 +26,10 @@ public class Utilisateur {
     @Column(unique = true, length = 20)
     private String telephone;
 
+    /** Pays de l'utilisateur (ISO 3166-1), ex. "TN", "FR". */
+    @Column(name = "pays_code", nullable = false, length = 2)
+    private String paysCode = "TN";
+
     @Column(name = "telephone_verifie", nullable = false)
     private boolean telephoneVerifie;
 
@@ -79,6 +83,9 @@ public class Utilisateur {
 
     public String getTelephone() { return telephone; }
     public void setTelephone(String telephone) { this.telephone = telephone; }
+
+    public String getPaysCode() { return paysCode; }
+    public void setPaysCode(String paysCode) { this.paysCode = paysCode; }
 
     public boolean isTelephoneVerifie() { return telephoneVerifie; }
     public void setTelephoneVerifie(boolean telephoneVerifie) { this.telephoneVerifie = telephoneVerifie; }

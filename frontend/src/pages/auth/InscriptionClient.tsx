@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { BadgeCheck, Check, CircleUserRound, Info, Lock, Mail, PartyPopper, ShieldCheck, UserRound } from "lucide-react";
-import { authApi, valide } from "../../api/auth";
+import { authApi, telephoneE164, valide } from "../../api/auth";
+import { useReferentiel } from "../../api/referentiel";
 import { messageErreur } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  AuthLayout, BarreActions, BoutonContinuer, BoutonRetour, Champ, ChampMotDePasse, ChampTelephone, ErreurFormulaire,
+  AuthLayout, BarreActions, BoutonContinuer, BoutonRetour, Champ, ChampMotDePasse, ChampPays, ChampTelephone, ErreurFormulaire,
   LiensBas, MessageInfo, TitreEtape,
 } from "../../components/auth/AuthUI";
 import { EtapeCode } from "../../components/auth/Code";
@@ -25,6 +26,10 @@ export default function InscriptionClient() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [codeEnvoye, setCodeEnvoye] = useState<CodeEnvoye | null>(null);
+  const { pays: listePays } = useReferentiel();
+  const [pays, setPays] = useState("TN");
+  const [paysTel, setPaysTel] = useState("TN");
+  const [telephone, setTelephone] = useState("");   // numéro au format E.164, une fois validé
 
   const maj = (champ: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [champ]: e.target.value });
@@ -43,7 +48,8 @@ export default function InscriptionClient() {
   async function etapeSecurite(e: FormEvent) {
     e.preventDefault();
     const err: Record<string, string> = {};
-    if (!valide.telephone(form.telephone)) err.telephone = t("erreurs.telephone");
+    const e164 = telephoneE164(form.telephone, paysTel);
+    if (!e164 || !valide.telephone(form.telephone, paysTel)) err.telephone = t("erreurs.telephone");
     if (form.email && !valide.email(form.email)) err.email = t("erreurs.email");
     if (!valide.motDePasse(form.motDePasse)) err.motDePasse = t("erreurs.motDePasse");
     if (form.confirmation !== form.motDePasse) err.confirmation = t("erreurs.confirmation");
@@ -54,7 +60,8 @@ export default function InscriptionClient() {
     setEnvoi(true);
     try {
       const { confirmation: _confirmation, ...data } = form;
-      setCodeEnvoye(await authApi.inscriptionClient(data));
+      setCodeEnvoye(await authApi.inscriptionClient({ ...data, telephone: e164!, pays }));
+      setTelephone(e164!);
       setEtape(2);
     } catch (er) {
       setErreur(messageErreur(er));
@@ -73,6 +80,8 @@ export default function InscriptionClient() {
                  placeholder={t("placeholders.prenom")} value={form.prenom} onChange={maj("prenom")} erreur={erreurs.prenom} />
           <Champ label={t("champs.nom")} icone={UserRound} requis autoComplete="family-name"
                  placeholder={t("placeholders.nom")} value={form.nom} onChange={maj("nom")} erreur={erreurs.nom} />
+          <ChampPays label={t("champs.paysResidence")} requis valeur={pays} listePays={listePays}
+                     onChange={(code) => { setPays(code); if (!form.telephone) setPaysTel(code); }} />
           <BarreActions>
             <BoutonContinuer>{t("commun.continuer")}</BoutonContinuer>
           </BarreActions>
@@ -83,6 +92,7 @@ export default function InscriptionClient() {
         <form onSubmit={etapeSecurite} className="space-y-5">
           <TitreEtape titre={t("inscriptionClient.securiteTitre")} aide={t("inscriptionClient.securite")} />
           <ChampTelephone label={t("champs.telephone")} requis autoFocus placeholder={t("placeholders.telephone")}
+                          pays={paysTel} onPays={setPaysTel} listePays={listePays}
                           value={form.telephone} onChange={maj("telephone")} erreur={erreurs.telephone} />
           <Champ label={`${t("champs.email")} (${t("commun.facultatif")})`} icone={Mail} type="email" autoComplete="email"
                  placeholder={t("placeholders.email")} value={form.email} onChange={maj("email")} erreur={erreurs.email} dir="ltr" />
@@ -109,9 +119,9 @@ export default function InscriptionClient() {
             telephone={codeEnvoye.telephone}
             delaiRenvoi={codeEnvoye.delaiRenvoi}
             libelleBouton={t("inscriptionTransporteur.finaliser")}
-            onRenvoyer={async () => (await authApi.renvoyerCode(form.telephone)).delaiRenvoi}
+            onRenvoyer={async () => (await authApi.renvoyerCode(telephone)).delaiRenvoi}
             onVerifier={async (code) => {
-              ouvrirSession(await authApi.verifier(form.telephone, code));
+              ouvrirSession(await authApi.verifier(telephone, code));
               setEtape(3);
             }}
             onRetour={() => setEtape(1)}

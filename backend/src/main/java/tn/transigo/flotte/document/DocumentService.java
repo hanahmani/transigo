@@ -37,9 +37,9 @@ public class DocumentService {
 
     /** Le fichier est accessible à l'administrateur et au transporteur propriétaire du véhicule. */
     @Transactional(readOnly = true)
-    public Fichier fichier(Long documentId, String email, boolean admin) {
+    public Fichier fichier(Long documentId, Long utilisateurId, boolean admin) {
         DocumentVehicule doc = repository.findWithVehiculeById(documentId)
-                .filter(d -> admin || d.getVehicule().getTransporteur().getEmail().equals(email))
+                .filter(d -> admin || d.getVehicule().getTransporteur().getId().equals(utilisateurId))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
         return new Fichier(stockage.charger(doc.getCheminFichier()), doc.getContentType(), doc.getNomFichier());
     }

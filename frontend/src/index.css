@@ -5,7 +5,7 @@
  * Bleu nuit pour la structure, orange balise réservé aux actions et à la progression.
  */
 @theme {
-  --font-sans: "Archivo Variable", "Noto Kufi Arabic Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-navy-50: #eef3fb;
   --color-navy-100: #d6e1f4;
@@ -30,10 +30,6 @@ body {
   @apply bg-slate-50 text-slate-800 antialiased;
 }
 
-/* En arabe, la police coufique passe en premier */
-:root[dir="rtl"] body {
-  font-family: "Noto Kufi Arabic Variable", "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-}
 
 /* Titres larges, façon panneau routier (axe de largeur d'Archivo) */
 .titre-large {

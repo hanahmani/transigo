@@ -10,6 +10,7 @@ export interface Utilisateur {
   nom: string;
   email: string | null;
   telephone: string | null;
+  pays: string;
   telephoneVerifie: boolean;
   role: Role;
   statut: StatutCompte;
@@ -51,10 +52,21 @@ export const libelleActivite: Record<Activite, string> = {
 
 // ---------- Listes de référence ----------
 
-export interface Gouvernorat {
-  code: string;
+export interface Pays {
+  code: string;          // ISO 3166-1, ex. "TN", "FR"
   nomFr: string;
-  nomAr: string;
+  nomEn: string;
+  indicatif: string;     // ex. "+216"
+  devise: string;        // ex. "TND", "EUR"
+  ue: boolean;           // membre de l'Union européenne
+}
+
+/** Subdivision d'un pays (pour l'instant : les gouvernorats tunisiens). */
+export interface Region {
+  code: string;
+  paysCode: string;
+  nomFr: string;
+  nomEn: string;
 }
 
 export interface CategorieVehicule {
@@ -62,22 +74,27 @@ export interface CategorieVehicule {
   code: string;
   activite: Activite;
   libelleFr: string;
-  libelleAr: string;
+  libelleEn: string;
   capaciteFr: string | null;
-  capaciteAr: string | null;
+  capaciteEn: string | null;
   icone: string;
+}
+
+/** Drapeau emoji à partir du code ISO du pays ("FR" -> 🇫🇷). */
+export function drapeau(code: string): string {
+  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0)));
 }
 
 // ---------- Dossier transporteur ----------
 
-export type TypeDocumentTransporteur = "CIN" | "PERMIS" | "AUTORISATION_TRANSPORT" | "REGISTRE_COMMERCE";
+export type TypeDocumentTransporteur = "PIECE_IDENTITE" | "PERMIS" | "LICENCE_TRANSPORT" | "REGISTRE_COMMERCE";
 export type StatutDocument = "EN_ATTENTE" | "VALIDE" | "REFUSE";
 
 export const libelleDocument: Record<TypeDocumentTransporteur, string> = {
-  CIN: "Carte d'identité (CIN)",
+  PIECE_IDENTITE: "Pièce d'identité (CIN, carte d'identité ou passeport)",
   PERMIS: "Permis de conduire",
-  AUTORISATION_TRANSPORT: "Autorisation de transport",
-  REGISTRE_COMMERCE: "Registre de commerce",
+  LICENCE_TRANSPORT: "Licence ou autorisation de transport",
+  REGISTRE_COMMERCE: "Extrait du registre du commerce",
 };
 
 export interface DocumentTransporteur {
@@ -94,14 +111,16 @@ export interface ProfilTransporteur {
   adresse: string | null;
   ville: string | null;
   codePostal: string | null;
+  pays: string;
   societe: boolean;
   raisonSociale: string | null;
-  matriculeFiscal: string | null;
+  identifiantFiscal: string | null;
   registreCommerce: string | null;
   fax: string | null;
   responsableAdministratif: string | null;
   activites: Activite[];
-  zones: Gouvernorat[];
+  paysDesservis: Pays[];
+  regions: Region[];
   categories: CategorieVehicule[];
   motifRefus: string | null;
   valideLe: string | null;
@@ -121,6 +140,7 @@ export interface TransporteurResume {
   nom: string;
   telephone: string | null;
   ville: string | null;
+  pays: string;
   raisonSociale: string | null;
   activites: Activite[];
   statut: StatutCompte;

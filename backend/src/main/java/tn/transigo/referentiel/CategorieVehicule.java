@@ -24,11 +24,17 @@ public class CategorieVehicule {
     @Column(name = "libelle_ar", nullable = false, length = 80)
     private String libelleAr;
 
+    @Column(name = "libelle_en", nullable = false, length = 80)
+    private String libelleEn;
+
     @Column(name = "capacite_fr", length = 60)
     private String capaciteFr;
 
     @Column(name = "capacite_ar", length = 60)
     private String capaciteAr;
+
+    @Column(name = "capacite_en", length = 60)
+    private String capaciteEn;
 
     /** Nom de l'icône affichée par le frontend. */
     @Column(nullable = false, length = 30)
@@ -47,6 +53,8 @@ public class CategorieVehicule {
     public String getLibelleAr() { return libelleAr; }
     public String getCapaciteFr() { return capaciteFr; }
     public String getCapaciteAr() { return capaciteAr; }
+    public String getLibelleEn() { return libelleEn; }
+    public String getCapaciteEn() { return capaciteEn; }
     public String getIcone() { return icone; }
     public int getOrdre() { return ordre; }
     public boolean isActif() { return actif; }

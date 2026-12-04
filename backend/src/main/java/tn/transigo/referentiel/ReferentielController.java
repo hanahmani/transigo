@@ -4,7 +4,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tn.transigo.referentiel.ReferentielDtos.CategorieVehiculeDto;
-import tn.transigo.referentiel.ReferentielDtos.GouvernoratDto;
+import tn.transigo.referentiel.ReferentielDtos.PaysDto;
+import tn.transigo.referentiel.ReferentielDtos.RegionDto;
 
 import java.util.List;
 
@@ -13,17 +14,24 @@ import java.util.List;
 @RequestMapping("/api/referentiel")
 public class ReferentielController {
 
-    private final GouvernoratRepository gouvernorats;
+    private final PaysRepository pays;
+    private final RegionRepository regions;
     private final CategorieVehiculeRepository categories;
 
-    public ReferentielController(GouvernoratRepository gouvernorats, CategorieVehiculeRepository categories) {
-        this.gouvernorats = gouvernorats;
+    public ReferentielController(PaysRepository pays, RegionRepository regions, CategorieVehiculeRepository categories) {
+        this.pays = pays;
+        this.regions = regions;
         this.categories = categories;
     }
 
-    @GetMapping("/gouvernorats")
-    public List<GouvernoratDto> gouvernorats() {
-        return gouvernorats.findAllByOrderByOrdreAsc().stream().map(GouvernoratDto::from).toList();
+    @GetMapping("/pays")
+    public List<PaysDto> pays() {
+        return pays.findByActifTrueOrderByOrdreAsc().stream().map(PaysDto::from).toList();
+    }
+
+    @GetMapping("/regions")
+    public List<RegionDto> regions() {
+        return regions.findAllByOrderByPaysCodeAscOrdreAsc().stream().map(RegionDto::from).toList();
     }
 
     @GetMapping("/categories-vehicule")

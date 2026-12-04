@@ -14,13 +14,15 @@ import tn.transigo.auth.dto.AuthDtos.VerificationRequest;
 import tn.transigo.auth.otp.ObjetOtp;
 import tn.transigo.auth.otp.OtpService;
 import tn.transigo.commun.exception.ApiException;
-import tn.transigo.commun.web.MatriculeFiscal;
+import tn.transigo.commun.web.IdentifiantFiscal;
 import tn.transigo.commun.web.Telephone;
 import tn.transigo.referentiel.Activite;
 import tn.transigo.referentiel.CategorieVehicule;
-import tn.transigo.referentiel.Gouvernorat;
 import tn.transigo.referentiel.CategorieVehiculeRepository;
-import tn.transigo.referentiel.GouvernoratRepository;
+import tn.transigo.referentiel.Pays;
+import tn.transigo.referentiel.PaysRepository;
+import tn.transigo.referentiel.Region;
+import tn.transigo.referentiel.RegionRepository;
 import tn.transigo.transporteur.ProfilTransporteur;
 import tn.transigo.transporteur.ProfilTransporteurRepository;
 import tn.transigo.utilisateur.Role;
@@ -47,7 +49,8 @@ public class InscriptionService {
 
     private final UtilisateurRepository utilisateurs;
     private final ProfilTransporteurRepository profils;
-    private final GouvernoratRepository gouvernorats;
+    private final PaysRepository pays;
+    private final RegionRepository regions;
     private final CategorieVehiculeRepository categories;
     private final PasswordEncoder passwordEncoder;
     private final OtpService otpService;
@@ -55,12 +58,13 @@ public class InscriptionService {
     private final Clock clock;
 
     public InscriptionService(UtilisateurRepository utilisateurs, ProfilTransporteurRepository profils,
-                              GouvernoratRepository gouvernorats, CategorieVehiculeRepository categories,
+                              PaysRepository pays, RegionRepository regions, CategorieVehiculeRepository categories,
                               PasswordEncoder passwordEncoder, OtpService otpService, AuthService authService,
                               Clock clock) {
         this.utilisateurs = utilisateurs;
         this.profils = profils;
-        this.gouvernorats = gouvernorats;
+        this.pays = pays;
+        this.regions = regions;
         this.categories = categories;
         this.passwordEncoder = passwordEncoder;
         this.otpService = otpService;
@@ -72,9 +76,11 @@ public class InscriptionService {
     public CodeEnvoyeReponse inscrireClient(InscriptionClientRequest req, String ip) {
         String telephone = Telephone.normaliser(req.telephone());
         String email = email(req.email());
+        Pays paysClient = paysActif(req.pays());
         liberer(telephone, email);
 
         Utilisateur u = nouveau(Role.CLIENT, req.prenom(), req.nom(), telephone, email, req.motDePasse());
+        u.setPaysCode(paysClient.getCode());
         utilisateurs.save(u);
         return envoyerCode(telephone, ip);
     }
@@ -96,22 +102,32 @@ public class InscriptionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Choisissez au moins un véhicule pour chaque activité");
         }
 
-        List<Gouvernorat> zones = gouvernorats.findAllById(req.zones());
-        if (zones.size() != req.zones().size()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Zone desservie invalide");
+        Pays paysAdresse = paysActif(req.pays());
+
+        // Zones desservies : pays actifs, et régions appartenant à ces pays (aucune région = tout le pays)
+        List<Pays> desservis = pays.findAllById(req.paysDesservis()).stream().filter(Pays::isActif).toList();
+        if (desservis.size() != req.paysDesservis().size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Pays desservi invalide");
+        }
+        Set<String> regionsDemandees = req.regions() == null ? Set.of() : req.regions();
+        List<Region> regionsChoisies = regions.findAllById(regionsDemandees);
+        if (regionsChoisies.size() != regionsDemandees.size()
+                || regionsChoisies.stream().anyMatch(r -> !req.paysDesservis().contains(r.getPaysCode()))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Région invalide pour les pays desservis");
         }
 
-        String matricule = null;
+        String identifiantFiscal = null;
         if (req.societe()) {
             if (vide(req.raisonSociale()) == null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "La raison sociale est obligatoire pour une société");
             }
-            matricule = MatriculeFiscal.normaliser(req.matriculeFiscal());
+            identifiantFiscal = IdentifiantFiscal.normaliser(req.identifiantFiscal(), paysAdresse.getCode(), paysAdresse.isUe());
         }
 
         liberer(telephone, email);
 
         Utilisateur u = nouveau(Role.TRANSPORTEUR, req.prenom(), req.nom(), telephone, email, req.motDePasse());
+        u.setPaysCode(paysAdresse.getCode());
         utilisateurs.save(u);
 
         ProfilTransporteur p = new ProfilTransporteur();
@@ -119,14 +135,16 @@ public class InscriptionService {
         p.setAdresse(req.adresse().trim());
         p.setVille(req.ville().trim());
         p.setCodePostal(vide(req.codePostal()));
+        p.setPaysCode(paysAdresse.getCode());
         p.setSociete(req.societe());
         p.setRaisonSociale(req.societe() ? req.raisonSociale().trim() : null);
-        p.setMatriculeFiscal(matricule);
+        p.setIdentifiantFiscal(identifiantFiscal);
         p.setFax(vide(req.fax()));
         p.setRegistreCommerce(vide(req.registreCommerce()));
         p.setResponsableAdministratif(vide(req.responsableAdministratif()));
         p.getActivites().addAll(req.activites());
-        p.getZones().addAll(zones);
+        p.getPaysDesservis().addAll(desservis);
+        p.getRegions().addAll(regionsChoisies);
         p.getCategories().addAll(choisies);
         profils.save(p);
 
@@ -176,6 +194,11 @@ public class InscriptionService {
         long delai = otpService.envoyer(telephone, ObjetOtp.INSCRIPTION, ip);
         return new CodeEnvoyeReponse(Telephone.masquer(telephone), delai,
                 "Un code de vérification a été envoyé par SMS.");
+    }
+
+    private Pays paysActif(String code) {
+        return pays.findByCodeAndActifTrue(code == null ? "" : code.toUpperCase())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "PAYS_INVALIDE", "Pays non pris en charge"));
     }
 
     private Utilisateur enAttente(String telephone) {

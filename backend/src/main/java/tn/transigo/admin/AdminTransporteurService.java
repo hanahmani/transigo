@@ -99,6 +99,7 @@ public class AdminTransporteurService {
         boolean complet = p != null && DossierService.estComplet(p, documents.findByUtilisateurIdOrderByTypeAsc(u.getId()));
         return new TransporteurResumeDto(u.getId(), u.getPrenom(), u.getNom(), u.getTelephone(),
                 p == null ? null : p.getVille(),
+                u.getPaysCode(),
                 p == null ? null : p.getRaisonSociale(),
                 p == null ? Set.of() : Set.copyOf(p.getActivites()),
                 u.getStatut(), complet, u.getCreeLe());

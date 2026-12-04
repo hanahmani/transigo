@@ -13,6 +13,7 @@ public record UtilisateurDto(
         String nom,
         String email,
         String telephone,
+        String pays,
         boolean telephoneVerifie,
         Role role,
         StatutCompte statut,
@@ -21,6 +22,6 @@ public record UtilisateurDto(
 ) {
     public static UtilisateurDto from(Utilisateur u) {
         return new UtilisateurDto(u.getId(), u.getPrenom(), u.getNom(), u.getEmail(), u.getTelephone(),
-                u.isTelephoneVerifie(), u.getRole(), u.getStatut(), u.getLangue(), u.getCreeLe());
+                u.getPaysCode(), u.isTelephoneVerifie(), u.getRole(), u.getStatut(), u.getLangue(), u.getCreeLe());
     }
 }

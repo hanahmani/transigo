@@ -67,7 +67,7 @@ export default function Transporteurs() {
               <tr key={t.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
                   <div className="font-medium text-navy-900">{t.prenom} {t.nom}</div>
-                  <div className="text-slate-400">{[t.raisonSociale, t.ville].filter(Boolean).join(" · ")}</div>
+                  <div className="text-slate-400">{[t.raisonSociale, t.ville, t.pays].filter(Boolean).join(" · ")}</div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap" dir="ltr">{formatTelephone(t.telephone)}</td>
                 <td className="px-4 py-3">{t.activites.map((a) => libelleActivite[a]).join(", ")}</td>

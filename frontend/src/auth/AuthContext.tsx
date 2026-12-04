@@ -6,7 +6,7 @@ interface AuthContextValue {
   utilisateur: Utilisateur | null;
   chargement: boolean;
   /** identifiant = numéro de téléphone ou email */
-  connexion: (identifiant: string, motDePasse: string) => Promise<Utilisateur>;
+  connexion: (identifiant: string, motDePasse: string, espace?: "CLIENT" | "TRANSPORTEUR") => Promise<Utilisateur>;
   /** Ouvre la session reçue après la vérification du code SMS. */
   ouvrirSession: (data: AuthResponse) => void;
   /** Relit le profil (ex. après la validation du compte par l'administrateur). */
@@ -42,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUtilisateur(data.utilisateur);
   }, []);
 
-  const connexion = useCallback(async (identifiant: string, motDePasse: string) => {
-    const { data } = await api.post<AuthResponse>("/auth/connexion", { identifiant, motDePasse });
+  const connexion = useCallback(async (identifiant: string, motDePasse: string, espace?: "CLIENT" | "TRANSPORTEUR") => {
+    const { data } = await api.post<AuthResponse>("/auth/connexion", { identifiant, motDePasse, espace });
     ouvrirSession(data);
     return data.utilisateur;
   }, [ouvrirSession]);

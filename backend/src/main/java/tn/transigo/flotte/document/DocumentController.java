@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import tn.transigo.commun.web.Courant;
 import tn.transigo.flotte.dto.FlotteDtos.DocumentDto;
 import tn.transigo.flotte.dto.FlotteDtos.DocumentEnAttenteDto;
 import tn.transigo.flotte.dto.FlotteDtos.RefusRequest;
@@ -30,8 +31,7 @@ public class DocumentController {
     /** Affiche le fichier dans le navigateur (propriétaire du véhicule ou administrateur). */
     @GetMapping("/documents/{id}/fichier")
     public ResponseEntity<Resource> fichier(@PathVariable Long id, @AuthenticationPrincipal UserDetails user) {
-        boolean admin = user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-        DocumentService.Fichier f = service.fichier(id, user.getUsername(), admin);
+        DocumentService.Fichier f = service.fichier(id, Courant.id(user), Courant.estAdmin(user));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(f.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION,

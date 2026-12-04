@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import { carte, formatDate, formatTelephone } from "./ui";
-import { libelleActivite, type Dossier } from "../types";
+import { drapeau, libelleActivite, type Dossier } from "../types";
 
 /** Fiche du transporteur : identité, société, activités, véhicules, zones (espace transporteur et admin). */
 export function ResumeDossier({ dossier }: { dossier: Dossier }) {
   const { utilisateur: u, profil: p } = dossier;
-  const toutesZones = p.zones.length === 24;
+  // Zones : chaque pays desservi, avec ses régions s'il y en a (sinon tout le pays)
+  const zones = p.paysDesservis.map((pays) => {
+    const regions = p.regions.filter((r) => r.paysCode === pays.code).map((r) => r.nomFr);
+    return `${drapeau(pays.code)} ${pays.nomFr}${regions.length ? ` : ${regions.join(", ")}` : ""}`;
+  });
 
   return (
     <div className={`${carte} divide-y divide-slate-100`}>
@@ -15,7 +19,7 @@ export function ResumeDossier({ dossier }: { dossier: Dossier }) {
           {formatTelephone(u.telephone)}{u.email ? ` · ${u.email}` : ""}
         </div>
         <div className="text-slate-500">
-          {[p.adresse, p.codePostal, p.ville].filter(Boolean).join(", ")}
+          {[p.adresse, p.codePostal, p.ville, p.pays].filter(Boolean).join(", ")}
         </div>
       </Ligne>
 
@@ -23,7 +27,7 @@ export function ResumeDossier({ dossier }: { dossier: Dossier }) {
         {p.societe ? (
           <>
             <div className="font-medium text-navy-900">Société · {p.raisonSociale}</div>
-            <div className="text-slate-500">Matricule fiscal : {p.matriculeFiscal}</div>
+            <div className="text-slate-500">Identifiant fiscal : {p.identifiantFiscal}</div>
           </>
         ) : (
           <div className="text-navy-900">Transporteur indépendant</div>
@@ -46,7 +50,7 @@ export function ResumeDossier({ dossier }: { dossier: Dossier }) {
       </Ligne>
 
       <Ligne titre="Zones desservies">
-        <Pastilles valeurs={toutesZones ? ["Toute la Tunisie"] : p.zones.map((z) => z.nomFr)} />
+        <Pastilles valeurs={zones} />
       </Ligne>
 
       <Ligne titre="Inscription">

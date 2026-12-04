@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   Anchor, Archive, ArrowLeft, ArrowRight, ArrowUpFromLine, Building2, Bus, BusFront, Car, CarFront, Check, CircleAlert,
-  Construction, Container, Crown, Droplets, Eye, EyeOff, Gift, Globe, Package, Smartphone, Snowflake, Sofa, Truck, Wrench,
+  ChevronDown, Construction, Container, Crown, Droplets, Eye, EyeOff, Gift, Globe, Package, Snowflake, Sofa, Truck, Wrench,
   type LucideIcon,
 } from "lucide-react";
-import type { Activite } from "../../types";
+import { drapeau, type Activite, type Pays } from "../../types";
 
 // =====================================================================
 // Mise en page : fond bleu nuit en dégradé, barre du haut, carte blanche centrée.
@@ -103,7 +103,8 @@ function FriseEtapes({ etapes, icones, courant }: { etapes: string[]; icones?: L
 export function BoutonLangue() {
   const { t, i18n } = useTranslation();
   return (
-    <button type="button" onClick={() => i18n.changeLanguage(i18n.language === "ar" ? "fr" : "ar")}
+    <button type="button" onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
+            lang={i18n.language === "en" ? "fr" : "en"}
             className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-white/20">
       <Globe size={16} aria-hidden="true" />
       {t("commun.autreLangue")}
@@ -264,8 +265,74 @@ export function Champ({ label, icone: Icone, requis, erreur, prefixe, suffixe, i
   );
 }
 
-export function ChampTelephone(props: Omit<ChampProps, "icone" | "prefixe">) {
-  return <Champ {...props} icone={Smartphone} prefixe="+216" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" />;
+/**
+ * Téléphone mobile international : choix du pays (drapeau + indicatif) puis numéro national.
+ * La page convertit ensuite la saisie au format E.164 avec telephoneE164(numero, pays).
+ */
+export function ChampTelephone({ label, requis, erreur, pays, onPays, listePays, ...input }:
+  Omit<ChampProps, "icone" | "prefixe" | "suffixe"> & { pays: string; onPays: (code: string) => void; listePays: Pays[] }) {
+  const idAuto = useId();
+  const champId = input.id ?? idAuto;
+  const { i18n } = useTranslation();
+  const en = i18n.language === "en";
+  return (
+    <div className="min-w-0">
+      <label htmlFor={champId} className="mb-1.5 block text-[13px] font-bold uppercase tracking-wide text-slate-700">
+        {label}
+        {requis && <span className="text-red-500" aria-hidden="true"> *</span>}
+      </label>
+      <div className={`flex items-stretch overflow-hidden rounded-xl border bg-white transition ${
+        erreur
+          ? "border-red-400 ring-2 ring-red-100"
+          : "border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"
+      }`}>
+        <span className="relative flex shrink-0 items-center border-e border-slate-200 bg-slate-50">
+          <select value={pays} onChange={(e) => onPays(e.target.value)} aria-label={en ? "Country code" : "Indicatif du pays"}
+                  className="h-full appearance-none bg-transparent py-3 ps-3 pe-7 text-[15px] font-medium text-slate-700 outline-none">
+            {(listePays.length > 0 ? listePays : [{ code: "TN", indicatif: "+216", nomFr: "Tunisie", nomEn: "Tunisia" } as Pays]).map((p) => (
+              <option key={p.code} value={p.code}>{drapeau(p.code)} {p.indicatif} · {en ? p.nomEn : p.nomFr}</option>
+            ))}
+          </select>
+          <ChevronDown size={14} className="pointer-events-none absolute end-2 text-slate-400" aria-hidden="true" />
+        </span>
+        <input {...input} id={champId} required={requis || input.required} aria-invalid={!!erreur}
+               type="tel" inputMode="tel" autoComplete="tel-national" dir="ltr"
+               className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[15px] text-slate-900 outline-none placeholder:text-slate-400" />
+      </div>
+      {erreur && <p className="mt-1.5 text-sm text-red-600">{erreur}</p>}
+    </div>
+  );
+}
+
+/** Liste déroulante de pays (pays de résidence, pays de l'adresse). */
+export function ChampPays({ label, requis, valeur, onChange, listePays }: {
+  label: string; requis?: boolean; valeur: string; onChange: (code: string) => void; listePays: Pays[];
+}) {
+  const id = useId();
+  const { i18n } = useTranslation();
+  const en = i18n.language === "en";
+  const tries = [...listePays].sort((a, b) =>
+    a.code === "TN" ? -1 : b.code === "TN" ? 1 : (en ? a.nomEn : a.nomFr).localeCompare(en ? b.nomEn : b.nomFr));
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-[13px] font-bold uppercase tracking-wide text-slate-700">
+        {label}
+        {requis && <span className="text-red-500" aria-hidden="true"> *</span>}
+      </label>
+      <div className="relative flex items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+        <span className="flex w-11 shrink-0 items-center justify-center border-e border-slate-200 bg-slate-50 text-slate-400">
+          <Globe size={18} aria-hidden="true" />
+        </span>
+        <select id={id} value={valeur} onChange={(e) => onChange(e.target.value)} required={requis}
+                className="min-w-0 flex-1 appearance-none bg-transparent px-3 py-3 pe-9 text-[15px] text-slate-900 outline-none">
+          {tries.map((p) => (
+            <option key={p.code} value={p.code}>{drapeau(p.code)} {en ? p.nomEn : p.nomFr}</option>
+          ))}
+        </select>
+        <ChevronDown size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+      </div>
+    </div>
+  );
 }
 
 export function ChampMotDePasse(props: Omit<ChampProps, "type" | "suffixe">) {

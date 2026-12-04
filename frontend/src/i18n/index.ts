@@ -1,34 +1,32 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { ar } from "./ar";
+import { en } from "./en";
 import { fr } from "./fr";
 
 const CLE_LANGUE = "transigo_langue";
+export const LANGUES = ["fr", "en"] as const;
 
-function langueSauvegardee(): string {
+/** Langue mémorisée, sinon celle du navigateur (anglais si elle n'est pas le français). */
+function langueInitiale(): string {
   try {
-    return localStorage.getItem(CLE_LANGUE) === "ar" ? "ar" : "fr";
+    const sauvegardee = localStorage.getItem(CLE_LANGUE);
+    if (sauvegardee === "fr" || sauvegardee === "en") return sauvegardee;
   } catch {
-    return "fr";
+    // stockage indisponible
   }
-}
-
-/** L'arabe s'affiche de droite à gauche : on met à jour <html lang dir>. */
-function appliquer(langue: string) {
-  document.documentElement.lang = langue;
-  document.documentElement.dir = langue === "ar" ? "rtl" : "ltr";
+  return navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en";
 }
 
 i18n.use(initReactI18next).init({
-  resources: { fr: { translation: fr }, ar: { translation: ar } },
-  lng: langueSauvegardee(),
+  resources: { fr: { translation: fr }, en: { translation: en } },
+  lng: langueInitiale(),
   fallbackLng: "fr",
   interpolation: { escapeValue: false },
 });
 
-appliquer(i18n.language);
+document.documentElement.lang = i18n.language;
 i18n.on("languageChanged", (langue) => {
-  appliquer(langue);
+  document.documentElement.lang = langue;
   try {
     localStorage.setItem(CLE_LANGUE, langue);
   } catch {

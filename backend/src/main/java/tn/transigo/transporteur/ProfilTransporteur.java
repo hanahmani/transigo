@@ -3,7 +3,8 @@ package tn.transigo.transporteur;
 import jakarta.persistence.*;
 import tn.transigo.referentiel.Activite;
 import tn.transigo.referentiel.CategorieVehicule;
-import tn.transigo.referentiel.Gouvernorat;
+import tn.transigo.referentiel.Pays;
+import tn.transigo.referentiel.Region;
 import tn.transigo.utilisateur.Utilisateur;
 
 import java.time.Instant;
@@ -32,14 +33,19 @@ public class ProfilTransporteur {
     @Column(name = "code_postal", length = 10)
     private String codePostal;
 
+    /** Pays de l'adresse (et de l'identifiant fiscal). */
+    @Column(name = "pays_code", nullable = false, length = 2)
+    private String paysCode = "TN";
+
     @Column(nullable = false)
     private boolean societe;
 
     @Column(name = "raison_sociale", length = 150)
     private String raisonSociale;
 
-    @Column(name = "matricule_fiscal", length = 30)
-    private String matriculeFiscal;
+    /** Matricule fiscal (Tunisie), numéro de TVA (UE) ou identifiant fiscal du pays. */
+    @Column(name = "identifiant_fiscal", length = 30)
+    private String identifiantFiscal;
 
     @Column(name = "registre_commerce", length = 50)
     private String registreCommerce;
@@ -62,11 +68,19 @@ public class ProfilTransporteur {
     @Column(name = "activite", length = 20)
     private Set<Activite> activites = new HashSet<>();
 
+    /** Pays desservis. */
     @ManyToMany
-    @JoinTable(name = "transporteur_zone",
+    @JoinTable(name = "transporteur_pays",
             joinColumns = @JoinColumn(name = "utilisateur_id"),
-            inverseJoinColumns = @JoinColumn(name = "gouvernorat_code"))
-    private Set<Gouvernorat> zones = new HashSet<>();
+            inverseJoinColumns = @JoinColumn(name = "pays_code"))
+    private Set<Pays> paysDesservis = new HashSet<>();
+
+    /** Régions précisées dans les pays desservis ; aucune région pour un pays = tout le pays. */
+    @ManyToMany
+    @JoinTable(name = "transporteur_region",
+            joinColumns = @JoinColumn(name = "utilisateur_id"),
+            inverseJoinColumns = @JoinColumn(name = "region_code"))
+    private Set<Region> regions = new HashSet<>();
 
     /** Véhicule(s) principal(aux) choisi(s) à l'inscription ; la flotte détaillée viendra à l'étape flotte. */
     @ManyToMany
@@ -95,8 +109,11 @@ public class ProfilTransporteur {
     public String getRaisonSociale() { return raisonSociale; }
     public void setRaisonSociale(String raisonSociale) { this.raisonSociale = raisonSociale; }
 
-    public String getMatriculeFiscal() { return matriculeFiscal; }
-    public void setMatriculeFiscal(String matriculeFiscal) { this.matriculeFiscal = matriculeFiscal; }
+    public String getIdentifiantFiscal() { return identifiantFiscal; }
+    public void setIdentifiantFiscal(String identifiantFiscal) { this.identifiantFiscal = identifiantFiscal; }
+
+    public String getPaysCode() { return paysCode; }
+    public void setPaysCode(String paysCode) { this.paysCode = paysCode; }
 
     public String getRegistreCommerce() { return registreCommerce; }
     public void setRegistreCommerce(String registreCommerce) { this.registreCommerce = registreCommerce; }
@@ -114,6 +131,7 @@ public class ProfilTransporteur {
     public void setValideLe(Instant valideLe) { this.valideLe = valideLe; }
 
     public Set<Activite> getActivites() { return activites; }
-    public Set<Gouvernorat> getZones() { return zones; }
+    public Set<Pays> getPaysDesservis() { return paysDesservis; }
+    public Set<Region> getRegions() { return regions; }
     public Set<CategorieVehicule> getCategories() { return categories; }
 }

@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Check, KeyRound, Lock, MailCheck, ShieldCheck } from "lucide-react";
-import { authApi, valide } from "../../api/auth";
+import { authApi, telephoneE164, valide } from "../../api/auth";
+import { useReferentiel } from "../../api/referentiel";
 import { messageErreur } from "../../api/client";
 import {
   AuthLayout, BarreActions, BoutonContinuer, BoutonRetour, ChampMotDePasse, ChampTelephone, classeBoutonPrincipal, ErreurFormulaire,
@@ -14,7 +15,10 @@ import type { CodeEnvoye } from "../../types";
 /** Mot de passe oublié : numéro → code SMS + nouveau mot de passe → confirmation. */
 export default function MotDePasseOublie() {
   const { t } = useTranslation();
-  const [telephone, setTelephone] = useState("");
+  const [saisie, setSaisie] = useState("");             // numéro tel que saisi
+  const [paysTel, setPaysTel] = useState("TN");
+  const [telephone, setTelephone] = useState("");       // numéro au format E.164
+  const { pays: listePays } = useReferentiel();
   const [codeEnvoye, setCodeEnvoye] = useState<CodeEnvoye | null>(null);
   const [code, setCode] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
@@ -26,15 +30,17 @@ export default function MotDePasseOublie() {
 
   async function demander(e: FormEvent) {
     e.preventDefault();
-    if (!valide.telephone(telephone)) {
+    const e164 = telephoneE164(saisie, paysTel);
+    if (!e164) {
       setErreurs({ telephone: t("erreurs.telephone") });
       return;
     }
+    setTelephone(e164);
     setErreurs({});
     setErreur(null);
     setEnvoi(true);
     try {
-      setCodeEnvoye(await authApi.demandeMotDePasse(telephone));
+      setCodeEnvoye(await authApi.demandeMotDePasse(e164));
     } catch (err) {
       setErreur(messageErreur(err));
     } finally {
@@ -81,7 +87,8 @@ export default function MotDePasseOublie() {
         <form onSubmit={demander} className="space-y-5">
           <TitreEtape titre={t("motDePasse.envoyer")} aide={t("motDePasse.intro")} />
           <ChampTelephone label={t("champs.telephone")} requis autoFocus placeholder={t("placeholders.telephone")}
-                          value={telephone} onChange={(e) => setTelephone(e.target.value)} erreur={erreurs.telephone} />
+                          pays={paysTel} onPays={setPaysTel} listePays={listePays}
+                          value={saisie} onChange={(e) => setSaisie(e.target.value)} erreur={erreurs.telephone} />
           {erreur && <ErreurFormulaire>{erreur}</ErreurFormulaire>}
           <BarreActions>
             <BoutonContinuer disabled={envoi}>{envoi ? t("commun.envoiEnCours") : t("motDePasse.envoyer")}</BoutonContinuer>

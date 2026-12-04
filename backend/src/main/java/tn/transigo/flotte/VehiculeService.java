@@ -43,29 +43,29 @@ public class VehiculeService {
     }
 
     @Transactional(readOnly = true)
-    public List<VehiculeDto> lister(String email) {
-        return vehiculeRepository.findByTransporteurIdOrderByCreeLeDesc(transporteur(email).getId())
+    public List<VehiculeDto> lister(Long utilisateurId) {
+        return vehiculeRepository.findByTransporteurIdOrderByCreeLeDesc(transporteur(utilisateurId).getId())
                 .stream().map(VehiculeDto::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public VehiculeDto detail(Long id, String email) {
-        return VehiculeDto.from(possede(id, email));
+    public VehiculeDto detail(Long id, Long utilisateurId) {
+        return VehiculeDto.from(possede(id, utilisateurId));
     }
 
-    public VehiculeDto creer(VehiculeRequest req, String email) {
+    public VehiculeDto creer(VehiculeRequest req, Long utilisateurId) {
         String immatriculation = normaliser(req.immatriculation());
         if (vehiculeRepository.existsByImmatriculation(immatriculation)) {
             throw new ApiException(HttpStatus.CONFLICT, "Un véhicule avec cette immatriculation existe déjà");
         }
         Vehicule v = new Vehicule();
-        v.setTransporteur(transporteur(email));
+        v.setTransporteur(transporteur(utilisateurId));
         remplir(v, req, immatriculation);
         return VehiculeDto.from(vehiculeRepository.save(v));
     }
 
-    public VehiculeDto modifier(Long id, VehiculeRequest req, String email) {
-        Vehicule v = possede(id, email);
+    public VehiculeDto modifier(Long id, VehiculeRequest req, Long utilisateurId) {
+        Vehicule v = possede(id, utilisateurId);
         String immatriculation = normaliser(req.immatriculation());
         if (vehiculeRepository.existsByImmatriculationAndIdNot(immatriculation, id)) {
             throw new ApiException(HttpStatus.CONFLICT, "Un véhicule avec cette immatriculation existe déjà");
@@ -74,15 +74,15 @@ public class VehiculeService {
         return VehiculeDto.from(v);
     }
 
-    public VehiculeDto changerDisponibilite(Long id, boolean disponible, String email) {
-        Vehicule v = possede(id, email);
+    public VehiculeDto changerDisponibilite(Long id, boolean disponible, Long utilisateurId) {
+        Vehicule v = possede(id, utilisateurId);
         v.setDisponible(disponible);
         return VehiculeDto.from(v);
     }
 
-    public void supprimer(Long id, String email) {
+    public void supprimer(Long id, Long utilisateurId) {
         // À l'étape 5 : interdire la suppression d'un véhicule lié à une réservation en cours
-        Vehicule v = possede(id, email);
+        Vehicule v = possede(id, utilisateurId);
         List<String> fichiers = v.getDocuments().stream().map(DocumentVehicule::getCheminFichier).toList();
         vehiculeRepository.delete(v);
         vehiculeRepository.flush();
@@ -91,8 +91,8 @@ public class VehiculeService {
 
     /** Ajoute un document ; s'il existe déjà un document du même type, il est remplacé. */
     public DocumentDto ajouterDocument(Long vehiculeId, TypeDocument type, LocalDate dateExpiration,
-                                       MultipartFile fichier, String email) {
-        Vehicule v = possede(vehiculeId, email);
+                                       MultipartFile fichier, Long utilisateurId) {
+        Vehicule v = possede(vehiculeId, utilisateurId);
         LocalDate aujourdhui = LocalDate.now();
 
         if (type.isExpirationObligatoire() && dateExpiration == null) {
@@ -129,8 +129,8 @@ public class VehiculeService {
         return DocumentDto.from(doc, aujourdhui);
     }
 
-    public void supprimerDocument(Long vehiculeId, Long documentId, String email) {
-        Vehicule v = possede(vehiculeId, email);
+    public void supprimerDocument(Long vehiculeId, Long documentId, Long utilisateurId) {
+        Vehicule v = possede(vehiculeId, utilisateurId);
         DocumentVehicule doc = v.getDocuments().stream()
                 .filter(d -> d.getId().equals(documentId))
                 .findFirst()
@@ -153,14 +153,14 @@ public class VehiculeService {
     }
 
     /** Renvoie 404 (et non 403) si le véhicule appartient à un autre transporteur : on ne révèle pas son existence. */
-    private Vehicule possede(Long id, String email) {
+    private Vehicule possede(Long id, Long utilisateurId) {
         return vehiculeRepository.findWithDetailsById(id)
-                .filter(v -> v.getTransporteur().getEmail().equals(email))
+                .filter(v -> v.getTransporteur().getId().equals(utilisateurId))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
     }
 
-    private Utilisateur transporteur(String email) {
-        return utilisateurRepository.findByEmail(email)
+    private Utilisateur transporteur(Long utilisateurId) {
+        return utilisateurRepository.findById(utilisateurId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
     }
 

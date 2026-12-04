@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { CircleHelp, CircleUserRound, Lock, LogIn, ShieldCheck, Truck, UserPlus, UserRound } from "lucide-react";
-import { authApi, valide } from "../../api/auth";
+import { authApi } from "../../api/auth";
 import { codeErreur, messageErreur } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import {
@@ -35,11 +35,14 @@ export default function Connexion() {
     setNonVerifie(false);
     setEnvoi(true);
     try {
-      const u = await connexion(identifiant, motDePasse);
+      const u = await connexion(identifiant, motDePasse, espace === "client" ? "CLIENT" : "TRANSPORTEUR");
       navigate(accueil(u), { replace: true });
     } catch (err) {
-      setErreur(messageErreur(err));
-      setNonVerifie(codeErreur(err) === "TELEPHONE_NON_VERIFIE" && valide.telephone(identifiant));
+      const code = codeErreur(err);
+      setErreur(code === "MAUVAIS_ESPACE"
+        ? t(espace === "client" ? "connexion.mauvaisEspaceClient" : "connexion.mauvaisEspaceTransporteur")
+        : messageErreur(err));
+      setNonVerifie(code === "TELEPHONE_NON_VERIFIE" && !identifiant.includes("@"));
     } finally {
       setEnvoi(false);
     }

@@ -2,9 +2,11 @@ package tn.transigo.transporteur;
 
 import tn.transigo.referentiel.Activite;
 import tn.transigo.referentiel.CategorieVehicule;
-import tn.transigo.referentiel.Gouvernorat;
+import tn.transigo.referentiel.Pays;
 import tn.transigo.referentiel.ReferentielDtos.CategorieVehiculeDto;
-import tn.transigo.referentiel.ReferentielDtos.GouvernoratDto;
+import tn.transigo.referentiel.ReferentielDtos.PaysDto;
+import tn.transigo.referentiel.ReferentielDtos.RegionDto;
+import tn.transigo.referentiel.Region;
 import tn.transigo.transporteur.document.DocumentTransporteur;
 import tn.transigo.transporteur.document.StatutDocument;
 import tn.transigo.transporteur.document.TypeDocumentTransporteur;
@@ -23,19 +25,23 @@ public final class DossierDtos {
     }
 
     public record ProfilDto(
-            String adresse, String ville, String codePostal,
-            boolean societe, String raisonSociale, String matriculeFiscal,
+            String adresse, String ville, String codePostal, String pays,
+            boolean societe, String raisonSociale, String identifiantFiscal,
             String registreCommerce, String fax, String responsableAdministratif,
-            Set<Activite> activites, List<GouvernoratDto> zones, List<CategorieVehiculeDto> categories,
+            Set<Activite> activites, List<PaysDto> paysDesservis, List<RegionDto> regions,
+            List<CategorieVehiculeDto> categories,
             String motifRefus, Instant valideLe
     ) {
         public static ProfilDto from(ProfilTransporteur p) {
-            return new ProfilDto(p.getAdresse(), p.getVille(), p.getCodePostal(),
-                    p.isSociete(), p.getRaisonSociale(), p.getMatriculeFiscal(),
+            return new ProfilDto(p.getAdresse(), p.getVille(), p.getCodePostal(), p.getPaysCode(),
+                    p.isSociete(), p.getRaisonSociale(), p.getIdentifiantFiscal(),
                     p.getRegistreCommerce(), p.getFax(), p.getResponsableAdministratif(),
                     p.getActivites(),
-                    p.getZones().stream().sorted(Comparator.comparingInt(Gouvernorat::getOrdre))
-                            .map(GouvernoratDto::from).toList(),
+                    p.getPaysDesservis().stream().sorted(Comparator.comparingInt(Pays::getOrdre))
+                            .map(PaysDto::from).toList(),
+                    p.getRegions().stream()
+                            .sorted(Comparator.comparing(Region::getPaysCode).thenComparingInt(Region::getOrdre))
+                            .map(RegionDto::from).toList(),
                     p.getCategories().stream()
                             .sorted(Comparator.comparing(CategorieVehicule::getActivite)
                                     .thenComparingInt(CategorieVehicule::getOrdre))
@@ -67,7 +73,7 @@ public final class DossierDtos {
 
     /** Ligne de la liste des transporteurs côté administrateur. */
     public record TransporteurResumeDto(
-            Long id, String prenom, String nom, String telephone, String ville,
+            Long id, String prenom, String nom, String telephone, String ville, String pays,
             String raisonSociale, Set<Activite> activites, StatutCompte statut,
             boolean dossierComplet, Instant creeLe
     ) {

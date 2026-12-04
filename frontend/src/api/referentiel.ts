@@ -1,36 +1,52 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "./client";
-import type { CategorieVehicule, Gouvernorat } from "../types";
+import type { CategorieVehicule, Pays, Region } from "../types";
 
 // Les listes de référence changent rarement : on les garde en mémoire pendant la visite
-let gouvernoratsCache: Promise<Gouvernorat[]> | null = null;
+let paysCache: Promise<Pays[]> | null = null;
+let regionsCache: Promise<Region[]> | null = null;
 let categoriesCache: Promise<CategorieVehicule[]> | null = null;
 
-export function chargerGouvernorats() {
-  gouvernoratsCache ??= api.get<Gouvernorat[]>("/referentiel/gouvernorats").then((r) => r.data)
-    .catch((e) => { gouvernoratsCache = null; throw e; });
-  return gouvernoratsCache;
+function charger<T>(url: string, cache: Promise<T> | null, maj: (p: Promise<T> | null) => void): Promise<T> {
+  if (cache) return cache;
+  const p = api.get<T>(url).then((r) => r.data).catch((e) => { maj(null); throw e; });
+  maj(p);
+  return p;
 }
 
-export function chargerCategories() {
-  categoriesCache ??= api.get<CategorieVehicule[]>("/referentiel/categories-vehicule").then((r) => r.data)
-    .catch((e) => { categoriesCache = null; throw e; });
-  return categoriesCache;
-}
+export const chargerPays = () => charger("/referentiel/pays", paysCache, (p) => { paysCache = p; });
+export const chargerRegions = () => charger("/referentiel/regions", regionsCache, (p) => { regionsCache = p; });
+export const chargerCategories = () =>
+  charger("/referentiel/categories-vehicule", categoriesCache, (p) => { categoriesCache = p; });
 
 export function useReferentiel() {
-  const [gouvernorats, setGouvernorats] = useState<Gouvernorat[]>([]);
+  const [pays, setPays] = useState<Pays[]>([]);
+  const [regions, setRegions] = useState<Region[]>([]);
   const [categories, setCategories] = useState<CategorieVehicule[]>([]);
   const [erreur, setErreur] = useState(false);
 
   useEffect(() => {
-    Promise.all([chargerGouvernorats(), chargerCategories()])
-      .then(([g, c]) => {
-        setGouvernorats(g);
+    Promise.all([chargerPays(), chargerRegions(), chargerCategories()])
+      .then(([p, r, c]) => {
+        setPays(p);
+        setRegions(r);
         setCategories(c);
       })
       .catch(() => setErreur(true));
   }, []);
 
-  return { gouvernorats, categories, erreur };
+  return { pays, regions, categories, erreur };
+}
+
+/** Choisit le libellé français ou anglais selon la langue de l'interface. */
+export function useLibelle() {
+  const { i18n } = useTranslation();
+  const en = i18n.language === "en";
+  return {
+    en,
+    nom: (o: { nomFr: string; nomEn: string }) => (en ? o.nomEn : o.nomFr),
+    libelle: (o: { libelleFr: string; libelleEn: string }) => (en ? o.libelleEn : o.libelleFr),
+    capacite: (o: { capaciteFr: string | null; capaciteEn: string | null }) => (en ? o.capaciteEn : o.capaciteFr),
+  };
 }

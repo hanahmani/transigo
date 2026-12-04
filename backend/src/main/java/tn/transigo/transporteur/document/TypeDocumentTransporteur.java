@@ -1,13 +1,15 @@
 package tn.transigo.transporteur.document;
 
 /**
- * Documents personnels du transporteur. La carte grise et l'assurance, liées à chaque véhicule,
- * seront demandées à l'étape flotte.
+ * Documents du transporteur, valables quel que soit le pays :
+ * pièce d'identité (CIN, carte d'identité ou passeport), permis de conduire,
+ * licence ou autorisation de transport, extrait du registre du commerce (sociétés).
+ * La carte grise et l'assurance sont demandées pour chaque véhicule, dans la flotte.
  */
 public enum TypeDocumentTransporteur {
-    CIN(false, false),
+    PIECE_IDENTITE(false, false),
     PERMIS(false, false),
-    AUTORISATION_TRANSPORT(true, false),
+    LICENCE_TRANSPORT(true, false),
     REGISTRE_COMMERCE(false, true);
 
     private final boolean expirationObligatoire;

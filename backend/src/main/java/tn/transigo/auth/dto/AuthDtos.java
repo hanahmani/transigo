@@ -19,6 +19,7 @@ public final class AuthDtos {
     public record InscriptionClientRequest(
             @NotBlank(message = "Le prénom est obligatoire") @Size(max = 60) String prenom,
             @NotBlank(message = "Le nom est obligatoire") @Size(max = 100) String nom,
+            @NotBlank(message = "Le pays est obligatoire") @Size(min = 2, max = 2) String pays,
             @NotBlank(message = "Le téléphone est obligatoire") String telephone,
             @Email(message = "Email invalide") @Size(max = 150) String email,
             @NotBlank(message = "Le mot de passe est obligatoire")
@@ -37,10 +38,13 @@ public final class AuthDtos {
             @NotBlank(message = "L'adresse est obligatoire") @Size(max = 255) String adresse,
             @NotBlank(message = "La ville est obligatoire") @Size(max = 80) String ville,
             @Size(max = 10) String codePostal,
-            @NotEmpty(message = "Choisissez au moins une zone desservie") Set<String> zones,
+            @NotBlank(message = "Le pays est obligatoire") @Size(min = 2, max = 2) String pays,
+            // Zones desservies : des pays, éventuellement précisés par régions
+            @NotEmpty(message = "Choisissez au moins un pays desservi") Set<String> paysDesservis,
+            Set<String> regions,
             boolean societe,
             @Size(max = 150) String raisonSociale,
-            @Size(max = 30) String matriculeFiscal,
+            @Size(max = 30) String identifiantFiscal,
             @Size(max = 20) String fax,
             @Size(max = 50) String registreCommerce,
             @Size(max = 120) String responsableAdministratif,
@@ -68,10 +72,14 @@ public final class AuthDtos {
 
     // ---------- Connexion ----------
 
-    /** identifiant = numéro de téléphone ou adresse email. */
+    /**
+     * identifiant = numéro de téléphone ou adresse email.
+     * espace = onglet choisi sur la page de connexion (CLIENT ou TRANSPORTEUR) ; null = pas de contrôle.
+     */
     public record ConnexionRequest(
             @NotBlank(message = "Le téléphone ou l'email est obligatoire") String identifiant,
-            @NotBlank(message = "Le mot de passe est obligatoire") String motDePasse
+            @NotBlank(message = "Le mot de passe est obligatoire") String motDePasse,
+            tn.transigo.utilisateur.Role espace
     ) {
     }
 

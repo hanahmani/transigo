@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Transigo</h1>
-<p align="center">Plateforme tunisienne de mise en relation entre clients (particuliers, entreprises) et transporteurs professionnels : marchandise, déménagement, remorquage, location de bus.</p>
+<p align="center">Plateforme de mise en relation, en Tunisie et en Europe, entre clients (particuliers, entreprises) et transporteurs professionnels : marchandise, déménagement, remorquage, location de bus.</p>
 
 ---
 
@@ -18,7 +18,7 @@
 | 5 | Offres et confirmation | Offres des transporteurs, comparaison, confirmation en un clic, commission paramétrable | À venir |
 | 6 | Suivi et avis | Statuts de la course, livraison, notation du transporteur | À venir |
 | 7 | Notifications | In-app, push (PWA) et SMS | À venir |
-| 8 | Back-office et finitions | Modération, listes de référence, statistiques, arabe complet, PWA, pages publiques | À venir |
+| 8 | Back-office et finitions | Modération, listes de référence, statistiques, traduction complète (FR/EN, puis arabe), PWA, pages publiques | À venir |
 
 Phase 2 : suivi GPS en temps réel, preuve de livraison, lettre de voiture PDF, paiement en ligne, annonces récurrentes, estimation de prix.
 
@@ -27,20 +27,25 @@ Phase 2 : suivi GPS en temps réel, preuve de livraison, lettre de voiture PDF, 
 | Parcours | Étapes |
 |---|---|
 | **Client** | Profil (prénom, nom) → Identifiants (téléphone, email facultatif, mot de passe) → Code SMS → Compte créé |
-| **Transporteur** | Activités (une ou plusieurs) → Véhicule(s) par activité → Informations pro (adresse, zones desservies, société : raison sociale + matricule fiscal, champs facultatifs) → Identifiants → Code SMS |
+| **Transporteur** | Activités (une ou plusieurs) → Véhicule(s) par activité → Informations pro (adresse et pays, pays desservis et régions, société : raison sociale + identifiant fiscal, champs facultatifs) → Identifiants → Code SMS |
 
 - **Code SMS (OTP)** : 6 chiffres, valable 5 minutes, 5 essais ; 5 SMS par jour et par numéro, 2 minutes entre deux envois.
 - **En développement, aucun SMS n'est envoyé : le code s'affiche dans la console du backend**, dans un encadré `SMS (mode développement)`.
 - **Connexion** par téléphone ou email, onglets Client / Transporteur, mot de passe oublié par code SMS, blocage après 10 échecs en 15 minutes.
-- **Transporteur** : après le code SMS, il accède à *Mon dossier* pour envoyer sa CIN, son permis, son autorisation de transport (et le registre de commerce s'il est une société). Son compte reste « en attente » jusqu'à la validation par l'administrateur.
+- **Transporteur** : après le code SMS, il accède à *Mon dossier* pour envoyer sa pièce d'identité, son permis, sa licence de transport (et l'extrait du registre du commerce s'il est une société). Son compte reste « en attente » jusqu'à la validation par l'administrateur.
 - **Administrateur** : liste des transporteurs par statut, examen du dossier, validation ou refus motivé.
-- **Langues** : les écrans de connexion et d'inscription sont en français et en arabe (affichage de droite à gauche). Le reste de l'application passera en arabe à l'étape 8.
+- **International** : Tunisie, 27 pays de l'UE, Royaume-Uni, Suisse, Norvège (table `pays`, activable par l'administrateur).
+  - Téléphone mobile de tout pays, choisi avec son indicatif, validé par libphonenumber et stocké au format E.164.
+  - Identifiant fiscal selon le pays : matricule fiscal (Tunisie), n° de TVA intracommunautaire (UE), identifiant libre ailleurs.
+  - Zones desservies : des pays, précisés par régions quand elles existent (gouvernorats tunisiens).
+  - Le pays de chaque utilisateur est enregistré (il servira pour la devise : TND, EUR…).
+- **Langues** : français et anglais (bouton en haut des écrans de connexion et d'inscription ; langue du navigateur par défaut). L'arabe pourra être ajouté plus tard.
 
 ## Stack technique
 
 - **Backend** : Java 21, Spring Boot 3.4, Spring Security, JWT (jjwt), Spring Data JPA, Flyway
 - **Base de données** : MySQL 8.4
-- **Frontend** : React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Axios, i18next, Lucide
+- **Frontend** : React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Axios, i18next, libphonenumber-js, Lucide
 - **Conteneurs** : Docker Compose
 
 ## Prérequis
@@ -98,7 +103,7 @@ docker compose logs -f backend     # pour lire les codes SMS en développement
 | POST | `/api/auth/mot-de-passe/demande` | Public |
 | POST | `/api/auth/mot-de-passe/reinitialiser` | Public |
 | POST | `/api/auth/refresh` · `/api/auth/deconnexion` | Cookie de refresh |
-| GET | `/api/referentiel/gouvernorats` · `/api/referentiel/categories-vehicule` | Public |
+| GET | `/api/referentiel/pays` · `/regions` · `/categories-vehicule` | Public |
 | GET | `/api/utilisateurs/moi` | Connecté |
 | GET | `/api/transporteur/dossier` | TRANSPORTEUR |
 | POST / DELETE | `/api/transporteur/dossier/documents` | TRANSPORTEUR |
@@ -127,14 +132,14 @@ Une inscription jamais vérifiée est supprimée après 24 h. Les routes métier
 
 ## Scénario de test
 
-1. **Client** : *Créer un compte client* → prénom, nom → téléphone (ex. 22 123 456) et mot de passe → copiez le code affiché dans la console du backend → vous arrivez sur votre espace.
-2. **Transporteur** : *Créer un compte transporteur* → choisissez *Transport de marchandise* et *Remorquage* → un véhicule pour chacune → informations pro (cochez « société » et testez un matricule invalide) → identifiants → code SMS.
-3. Vous arrivez sur *Mon dossier* : envoyez la CIN, le permis et l'autorisation de transport.
+1. **Client** : *Créer un compte client* → prénom, nom, pays → téléphone (choisissez l'indicatif, ex. +33 6 12 34 56 78) et mot de passe → copiez le code affiché dans la console du backend → vous arrivez sur votre espace.
+2. **Transporteur** : *Créer un compte transporteur* → choisissez *Transport de marchandise* et *Remorquage* → un véhicule pour chacune → informations pro (choisissez la France comme pays, cochez « société » et testez un n° de TVA invalide ; cochez « Toute l'Union européenne » et quelques gouvernorats tunisiens) → identifiants → code SMS.
+3. Vous arrivez sur *Mon dossier* : envoyez la pièce d'identité, le permis et la licence de transport.
 4. **Admin** (`admin@transigo.tn`) : *Transporteurs* → *Examiner* → ouvrez les documents → **Refuser** avec un motif.
 5. **Transporteur** : le motif s'affiche ; remplacez un document → le dossier repasse « en vérification ».
 6. **Admin** : **Valider le compte** → le transporteur accède à son tableau de bord.
 7. Testez les limites : redemander un code avant 2 minutes, saisir 5 codes faux, *Mot de passe oublié*.
-8. Cliquez sur **العربية** en haut des écrans de connexion : l'interface passe en arabe, de droite à gauche.
+8. Cliquez sur **English** en haut des écrans de connexion : l'interface passe en anglais.
 
 ## Structure
 
@@ -145,12 +150,12 @@ transigo/
 │   │   └── otp/         codes SMS, envoi (console en développement)
 │   ├── utilisateur/     comptes et statuts
 │   ├── transporteur/    profil, dossier et documents du transporteur
-│   ├── referentiel/     gouvernorats, activités, catégories de véhicule (FR/AR)
+│   ├── referentiel/     pays, régions, activités, catégories de véhicule (FR/EN)
 │   ├── admin/           validation des transporteurs
-│   └── commun/          sécurité, stockage des fichiers, validations (téléphone, matricule fiscal), erreurs
+│   └── commun/          sécurité, stockage des fichiers, validations (téléphone international, identifiant fiscal), erreurs
 ├── backend/src/main/resources/db/migration/   scripts Flyway
 ├── frontend/src/
-│   ├── i18n/            traductions français / arabe
+│   ├── i18n/            traductions français / anglais
 │   ├── api/             appels à l'API
 │   ├── auth/            session, routes protégées
 │   ├── components/      mise en page, composants d'inscription (étapes, champs, code SMS)

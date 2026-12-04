@@ -9,6 +9,7 @@ import tn.transigo.auth.refresh.RefreshTokenService;
 import tn.transigo.auth.security.JwtService;
 import tn.transigo.commun.exception.ApiException;
 import tn.transigo.commun.web.Telephone;
+import tn.transigo.utilisateur.Role;
 import tn.transigo.utilisateur.Utilisateur;
 import tn.transigo.utilisateur.UtilisateurRepository;
 import tn.transigo.utilisateur.dto.UtilisateurDto;
@@ -54,6 +55,13 @@ public class AuthService {
                             "Téléphone, email ou mot de passe incorrect");
                 });
         tentatives.succes(cle);
+
+        // Un compte ne se connecte que depuis son propre espace (l'administrateur, depuis n'importe lequel).
+        if (req.espace() != null && u.getRole() != Role.ADMIN && u.getRole() != req.espace()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "MAUVAIS_ESPACE", u.getRole() == Role.TRANSPORTEUR
+                    ? "Ce compte est un compte transporteur. Connectez-vous depuis l'espace transporteur."
+                    : "Ce compte est un compte client. Connectez-vous depuis l'espace client.");
+        }
 
         return switch (u.getStatut()) {
             case EN_ATTENTE_OTP -> throw new ApiException(HttpStatus.FORBIDDEN, "TELEPHONE_NON_VERIFIE",

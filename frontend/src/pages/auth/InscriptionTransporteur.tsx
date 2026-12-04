@@ -5,18 +5,18 @@ import {
   BadgeCheck, Building2, Car, ChevronDown, FileText, Hash, Info, Lock, Mail, MapPin, MessageSquareText, Printer,
   ShieldCheck, Truck, UserRound, UserRoundCog,
 } from "lucide-react";
-import { authApi, valide, type InscriptionTransporteurData } from "../../api/auth";
+import { authApi, telephoneE164, typeIdentifiantFiscal, valide, type InscriptionTransporteurData } from "../../api/auth";
 import { codeErreur, messageErreur } from "../../api/client";
-import { useReferentiel } from "../../api/referentiel";
+import { useLibelle, useReferentiel } from "../../api/referentiel";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  AuthLayout, BandeauOffre, BarreActions, BoutonContinuer, BoutonRetour, Champ, ChampMotDePasse, ChampTelephone,
+  AuthLayout, BandeauOffre, BarreActions, BoutonContinuer, BoutonRetour, Champ, ChampMotDePasse, ChampPays, ChampTelephone,
   ErreurFormulaire, iconeActivite, iconeVehicule, LiensBas, MessageInfo, Pastille, TitreEtape, TuileChoix,
 } from "../../components/auth/AuthUI";
 import { EtapeCode } from "../../components/auth/Code";
-import { ACTIVITES, type Activite, type CodeEnvoye } from "../../types";
+import { ACTIVITES, drapeau, type Activite, type CodeEnvoye } from "../../types";
 
-type Form = Omit<InscriptionTransporteurData, "activites" | "categories" | "zones"> & { confirmation: string };
+type Form = Omit<InscriptionTransporteurData, "activites" | "categories" | "pays" | "paysDesservis" | "regions"> & { confirmation: string };
 
 /**
  * Inscription transporteur en 5 étapes :
@@ -24,21 +24,25 @@ type Form = Omit<InscriptionTransporteurData, "activites" | "categories" | "zone
  * Le compte reste ensuite en attente de validation par l'administrateur.
  */
 export default function InscriptionTransporteur() {
-  const { t, i18n } = useTranslation();
-  const ar = i18n.language === "ar";
+  const { t } = useTranslation();
+  const { nom, libelle, capacite } = useLibelle();
   const { ouvrirSession } = useAuth();
   const navigate = useNavigate();
-  const { gouvernorats, categories, erreur: erreurReferentiel } = useReferentiel();
+  const { pays: listePays, regions, categories, erreur: erreurReferentiel } = useReferentiel();
   const etapes = [t("etapes.activites"), t("etapes.vehicules"), t("etapes.entreprise"), t("etapes.identifiants"), t("etapes.code")];
 
   const [etape, setEtape] = useState(0);
   const [activites, setActivites] = useState<Activite[]>([]);
   const [vehicules, setVehicules] = useState<number[]>([]);
-  const [zones, setZones] = useState<string[]>([]);
+  const [pays, setPays] = useState("TN");                   // pays de l'adresse
+  const [paysDesservis, setPaysDesservis] = useState<string[]>(["TN"]);
+  const [regionsChoisies, setRegionsChoisies] = useState<string[]>([]);
+  const [paysTel, setPaysTel] = useState("TN");
+  const [telephone, setTelephone] = useState("");           // numéro au format E.164, une fois validé
   const [optionnelOuvert, setOptionnelOuvert] = useState(false);
   const [form, setForm] = useState<Form>({
     prenom: "", nom: "", adresse: "", ville: "", codePostal: "",
-    societe: false, raisonSociale: "", matriculeFiscal: "",
+    societe: false, raisonSociale: "", identifiantFiscal: "",
     fax: "", registreCommerce: "", responsableAdministratif: "",
     telephone: "", email: "", motDePasse: "", confirmation: "",
   });
@@ -89,11 +93,14 @@ export default function InscriptionTransporteur() {
     if (!form.nom.trim()) err.nom = t("erreurs.requis");
     if (!form.adresse.trim()) err.adresse = t("erreurs.requis");
     if (!form.ville.trim()) err.ville = t("erreurs.requis");
-    if (zones.length === 0) err.zones = t("erreurs.zones");
+    if (paysDesservis.length === 0) err.zones = t("erreurs.zones");
     if (form.societe) {
       if (!form.raisonSociale.trim()) err.raisonSociale = t("erreurs.requis");
-      if (!valide.matricule(form.matriculeFiscal)) err.matriculeFiscal = t("erreurs.matricule");
+      if (!valide.identifiantFiscal(form.identifiantFiscal, pays, paysAdresse?.ue ?? false)) {
+        err.identifiantFiscal = t("erreurs.identifiantFiscal");
+      }
     }
+    if (!form.telephone) setPaysTel(pays);
     aller(3, err);
   }
 
@@ -101,7 +108,8 @@ export default function InscriptionTransporteur() {
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     const err: Record<string, string> = {};
-    if (!valide.telephone(form.telephone)) err.telephone = t("erreurs.telephone");
+    const e164 = telephoneE164(form.telephone, paysTel);
+    if (!e164) err.telephone = t("erreurs.telephone");
     if (form.email && !valide.email(form.email)) err.email = t("erreurs.email");
     if (!valide.motDePasse(form.motDePasse)) err.motDePasse = t("erreurs.motDePasse");
     if (form.confirmation !== form.motDePasse) err.confirmation = t("erreurs.confirmation");
@@ -112,13 +120,19 @@ export default function InscriptionTransporteur() {
     setEnvoi(true);
     try {
       const { confirmation: _confirmation, ...donnees } = form;
-      setCodeEnvoye(await authApi.inscriptionTransporteur({ ...donnees, activites, categories: vehicules, zones }));
+      setCodeEnvoye(await authApi.inscriptionTransporteur({
+        ...donnees, telephone: e164!, activites, categories: vehicules,
+        pays, paysDesservis,
+        // Seules les régions des pays encore cochés sont envoyées
+        regions: regionsChoisies.filter((c) => paysDesservis.includes(regions.find((r) => r.code === c)?.paysCode ?? "")),
+      }));
+      setTelephone(e164!);
       setEtape(4);
     } catch (er) {
       // Une erreur sur une étape précédente renvoie l'utilisateur sur cette étape
-      if (codeErreur(er) === "MATRICULE_INVALIDE") {
+      if (codeErreur(er) === "IDENTIFIANT_FISCAL_INVALIDE") {
         setEtape(2);
-        setErreurs({ matriculeFiscal: messageErreur(er) });
+        setErreurs({ identifiantFiscal: messageErreur(er) });
       } else {
         setErreur(messageErreur(er));
       }
@@ -127,7 +141,15 @@ export default function InscriptionTransporteur() {
     }
   }
 
-  const toutesZones = gouvernorats.length > 0 && zones.length === gouvernorats.length;
+  const paysAdresse = listePays.find((p) => p.code === pays);
+  const typeFiscal = typeIdentifiantFiscal(pays, paysAdresse?.ue ?? false);
+  const libelleFiscal = typeFiscal === "matricule" ? t("champs.matriculeFiscal")
+    : typeFiscal === "tva" ? t("champs.tva") : t("champs.identifiantFiscal");
+  const exempleFiscal = typeFiscal === "matricule" ? t("placeholders.matriculeFiscal")
+    : typeFiscal === "tva" ? t("placeholders.tva", { prefixe: pays === "GR" ? "EL" : pays }) : t("placeholders.identifiantFiscal");
+  // Tunisie d'abord, puis l'ordre alphabétique dans la langue de l'interface
+  const paysTries = [...listePays].sort((a, b) =>
+    a.code === "TN" ? -1 : b.code === "TN" ? 1 : nom(a).localeCompare(nom(b)));
 
   /** Rappel des activités choisies, en tête des étapes suivantes. */
   const pastilles = activites.length > 0 && (
@@ -174,8 +196,8 @@ export default function InscriptionTransporteur() {
               <div className="grid grid-cols-2 gap-3">
                 {categories.filter((c) => c.activite === a).map((c) => (
                   <TuileChoix key={c.id} icone={iconeVehicule(c.icone)}
-                              titre={ar ? c.libelleAr : c.libelleFr}
-                              sousTitre={ar ? c.capaciteAr : c.capaciteFr}
+                              titre={libelle(c)}
+                              sousTitre={capacite(c)}
                               choisi={vehicules.includes(c.id)}
                               onClick={() => { setVehicules(basculer(vehicules, c.id)); setErreurs({}); }} />
                 ))}
@@ -205,39 +227,78 @@ export default function InscriptionTransporteur() {
           <div className="grid grid-cols-[3fr_2fr] gap-3">
             <Champ label={t("champs.ville")} icone={Building2} requis autoComplete="address-level2"
                    placeholder={t("placeholders.ville")} value={form.ville} onChange={maj("ville")} erreur={erreurs.ville} />
-            <Champ label={t("champs.codePostal")} icone={Hash} inputMode="numeric" maxLength={10} autoComplete="postal-code"
+            <Champ label={t("champs.codePostal")} icone={Hash} maxLength={10} autoComplete="postal-code"
                    placeholder={t("placeholders.codePostal")} value={form.codePostal} onChange={maj("codePostal")} />
           </div>
+          <ChampPays label={t("champs.pays")} requis valeur={pays} listePays={listePays}
+                     onChange={(code) => {
+                       setPays(code);
+                       setErreurs({ ...erreurs, identifiantFiscal: "" });
+                       if (!paysDesservis.includes(code)) setPaysDesservis([...paysDesservis, code]);
+                     }} />
 
-          {/* Zones desservies */}
+          {/* Zones desservies : des pays, et pour ceux qui en ont, des régions facultatives */}
           <div>
-            <p className="mb-2 text-[13px] font-bold uppercase tracking-wide text-slate-700">
+            <p className="mb-1 text-[13px] font-bold uppercase tracking-wide text-slate-700">
               {t("inscriptionTransporteur.zones")}<span className="text-red-500" aria-hidden="true"> *</span>
             </p>
+            <p className="mb-2 text-sm text-slate-500">{t("inscriptionTransporteur.zonesAide")}</p>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button"
-                      onClick={() => { setZones(toutesZones ? [] : gouvernorats.map((g) => g.code)); setErreurs({ ...erreurs, zones: "" }); }}
-                      aria-pressed={toutesZones}
-                      className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                        toutesZones ? "border-navy-900 bg-navy-900 text-white" : "border-navy-800 bg-white text-navy-900 hover:bg-blue-50"
-                      }`}>
-                {t("inscriptionTransporteur.toutesZones")}
-              </button>
-              {gouvernorats.map((g) => {
-                const choisi = zones.includes(g.code);
+              {(() => {
+                const ue = listePays.filter((p) => p.ue).map((p) => p.code);
+                const toutUe = ue.length > 0 && ue.every((c) => paysDesservis.includes(c));
                 return (
-                  <button key={g.code} type="button"
-                          onClick={() => { setZones(basculer(zones, g.code)); setErreurs({ ...erreurs, zones: "" }); }}
-                          aria-pressed={choisi}
-                          className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+                  <button type="button" aria-pressed={toutUe}
+                          onClick={() => {
+                            setPaysDesservis(toutUe
+                              ? paysDesservis.filter((c) => !ue.includes(c))
+                              : [...new Set([...paysDesservis, ...ue])]);
+                            setErreurs({ ...erreurs, zones: "" });
+                          }}
+                          className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                            toutUe ? "border-navy-900 bg-navy-900 text-white" : "border-navy-800 bg-white text-navy-900 hover:bg-blue-50"
+                          }`}>
+                    <span aria-hidden="true">🇪🇺</span> {t("inscriptionTransporteur.toutesUe")}
+                  </button>
+                );
+              })()}
+              {paysTries.map((p) => {
+                const choisi = paysDesservis.includes(p.code);
+                return (
+                  <button key={p.code} type="button" aria-pressed={choisi}
+                          onClick={() => { setPaysDesservis(basculer(paysDesservis, p.code)); setErreurs({ ...erreurs, zones: "" }); }}
+                          className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
                             choisi ? "border-blue-600 bg-blue-600 font-medium text-white" : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
                           }`}>
-                    {ar ? g.nomAr : g.nomFr}
+                    <span aria-hidden="true">{drapeau(p.code)}</span> {nom(p)}
                   </button>
                 );
               })}
             </div>
             {erreurs.zones && <p className="mt-1 text-sm text-red-600">{erreurs.zones}</p>}
+
+            {paysTries.filter((p) => paysDesservis.includes(p.code) && regions.some((r) => r.paysCode === p.code)).map((p) => (
+              <div key={p.code} className="mt-4 rounded-xl border border-slate-200 p-3">
+                <p className="text-sm font-semibold text-slate-700">
+                  {t("inscriptionTransporteur.regions", { pays: nom(p) })}
+                </p>
+                <p className="mb-2 text-xs text-slate-500">{t("inscriptionTransporteur.regionsAide")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {regions.filter((r) => r.paysCode === p.code).map((r) => {
+                    const choisi = regionsChoisies.includes(r.code);
+                    return (
+                      <button key={r.code} type="button" aria-pressed={choisi}
+                              onClick={() => setRegionsChoisies(basculer(regionsChoisies, r.code))}
+                              className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${
+                                choisi ? "border-navy-900 bg-navy-900 font-medium text-white" : "border-slate-200 bg-white text-slate-600 hover:border-blue-300"
+                              }`}>
+                        {nom(r)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Société */}
@@ -251,9 +312,9 @@ export default function InscriptionTransporteur() {
               <Champ label={t("champs.raisonSociale")} icone={Building2} requis autoComplete="organization"
                      placeholder={t("placeholders.raisonSociale")} value={form.raisonSociale} onChange={maj("raisonSociale")}
                      erreur={erreurs.raisonSociale} />
-              <Champ label={t("champs.matriculeFiscal")} icone={FileText} requis dir="ltr"
-                     placeholder={t("placeholders.matriculeFiscal")} value={form.matriculeFiscal}
-                     onChange={maj("matriculeFiscal")} erreur={erreurs.matriculeFiscal} />
+              <Champ label={libelleFiscal} icone={FileText} requis dir="ltr"
+                     placeholder={exempleFiscal} value={form.identifiantFiscal}
+                     onChange={maj("identifiantFiscal")} erreur={erreurs.identifiantFiscal} />
             </div>
           )}
 
@@ -288,6 +349,7 @@ export default function InscriptionTransporteur() {
           {pastilles}
           <TitreEtape titre={t("inscriptionTransporteur.identifiantsTitre")} aide={t("inscriptionTransporteur.identifiantsAide")} />
           <ChampTelephone label={t("champs.telephone")} requis autoFocus placeholder={t("placeholders.telephone")}
+                          pays={paysTel} onPays={setPaysTel} listePays={listePays}
                           value={form.telephone} onChange={maj("telephone")} erreur={erreurs.telephone} />
           <Champ label={`${t("champs.email")} (${t("commun.facultatif")})`} icone={Mail} type="email" autoComplete="email"
                  dir="ltr" placeholder={t("placeholders.email")} value={form.email} onChange={maj("email")} erreur={erreurs.email} />
@@ -315,9 +377,9 @@ export default function InscriptionTransporteur() {
           telephone={codeEnvoye.telephone}
           delaiRenvoi={codeEnvoye.delaiRenvoi}
           libelleBouton={t("inscriptionTransporteur.finaliser")}
-          onRenvoyer={async () => (await authApi.renvoyerCode(form.telephone)).delaiRenvoi}
+          onRenvoyer={async () => (await authApi.renvoyerCode(telephone)).delaiRenvoi}
           onVerifier={async (code) => {
-            ouvrirSession(await authApi.verifier(form.telephone, code));
+            ouvrirSession(await authApi.verifier(telephone, code));
             navigate("/transporteur/dossier", { replace: true, state: { bienvenue: true } });
           }}
           onRetour={() => setEtape(3)}
