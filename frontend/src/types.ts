@@ -136,6 +136,11 @@ export interface Dossier {
   complet: boolean;
 }
 
+/** Documents personnels du transporteur tous envoyés (aucun refusé) — le véhicule est vérifié à part. */
+export function documentsPersonnelsComplets(d: Dossier): boolean {
+  return d.documentsRequis.every((r) => d.documents.some((doc) => doc.type === r.type && doc.statut !== "REFUSE"));
+}
+
 export interface TransporteurResume {
   id: number;
   prenom: string;

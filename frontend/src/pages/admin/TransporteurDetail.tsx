@@ -7,7 +7,7 @@ import {
   Badge, boutonDanger, boutonNavy, boutonSecondaire, carte, formatDate, formatTaille, inputClass, MessageErreur,
   MessageSucces,
 } from "../../components/ui";
-import { libelleDocument, type Dossier, type StatutCompte } from "../../types";
+import { documentsPersonnelsComplets, libelleDocument, type Dossier, type StatutCompte } from "../../types";
 
 const libelleStatut: Record<StatutCompte, { libelle: string; couleur: "vert" | "orange" | "rouge" | "gris" | "bleu" }> = {
   EN_ATTENTE_OTP: { libelle: "Téléphone non vérifié", couleur: "gris" },
@@ -94,6 +94,15 @@ export default function TransporteurDetail() {
         </div>
       )}
 
+      {aTraiter && !dossier.complet && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Validation impossible pour le moment :</p>
+          <ul className="mt-1 list-disc ps-5">
+            {!documentsPersonnelsComplets(dossier) && <li>il manque des documents personnels (ou l'un d'eux est refusé) ;</li>}
+            {!dossier.vehiculeComplet && <li>aucun véhicule n'a encore ses trois documents (certificat d'immatriculation, assurance, contrôle technique).</li>}
+          </ul>
+        </div>
+      )}
       {succes && <MessageSucces>{succes}</MessageSucces>}
       {erreur && <MessageErreur>{erreur}</MessageErreur>}
       {u.statut === "REFUSE" && dossier.profil.motifRefus && (
@@ -116,7 +125,7 @@ export default function TransporteurDetail() {
                   <div className="font-medium text-navy-900">{libelleDocument[r.type]}</div>
                   <div className="text-slate-500">
                     {doc
-                      ? <>{doc.nomFichier} · {formatTaille(doc.taille)} · envoyé le {formatDate(doc.creeLe)}
+                      ? <><span className="break-all">{doc.nomFichier}</span> · {formatTaille(doc.taille)} · envoyé le {formatDate(doc.creeLe)}
                           {doc.dateExpiration && <> · expire le {formatDate(doc.dateExpiration)}</>}</>
                       : "Non envoyé"}
                   </div>
