@@ -309,6 +309,8 @@ export const en: Traductions = {
       commencerTexte: "Customers need your vehicles and their documents before you can answer requests.",
     },
     dossier: {
+      etapeTitre: "Last step: your vehicle",
+      etapeTexte: "We've received your documents. To get your account approved, add at least one vehicle with its registration certificate, insurance and roadworthiness test.",
       titre: "Your first vehicle",
       aFaire: "Add at least one vehicle with its three documents. It's the last step before your account can be approved.",
       fait: "At least one vehicle has its three documents. We'll check it along with your file.",

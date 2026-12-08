@@ -307,6 +307,8 @@ export const fr = {
       commencerTexte: "Vos véhicules et leurs documents sont nécessaires pour répondre aux demandes des clients.",
     },
     dossier: {
+      etapeTitre: "Dernière étape : votre véhicule",
+      etapeTexte: "Vos documents sont bien reçus. Pour que votre compte puisse être validé, ajoutez au moins un véhicule avec son certificat d'immatriculation, son assurance et son contrôle technique.",
       titre: "Votre premier véhicule",
       aFaire: "Enregistrez au moins un véhicule avec ses trois documents : c'est la dernière condition pour valider votre compte.",
       fait: "Au moins un véhicule a ses trois documents. Il sera vérifié avec votre dossier.",

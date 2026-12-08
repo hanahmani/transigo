@@ -87,7 +87,7 @@ function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneP
           </div>
           {doc && (
             <p className="mt-1 text-sm text-slate-500">
-              {doc.nomFichier} · {formatTaille(doc.taille)}
+              <span className="break-all">{doc.nomFichier}</span> · {formatTaille(doc.taille)}
               {doc.dateExpiration && <> · {t("flotte.documents.expireLe", { date: formatDate(doc.dateExpiration) })}</>}
             </p>
           )}

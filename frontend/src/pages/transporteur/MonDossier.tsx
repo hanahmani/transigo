@@ -9,7 +9,7 @@ import { ResumeDossier } from "../../components/ResumeDossier";
 import {
   Badge, bouton, boutonDanger, boutonSecondaire, carte, formatDate, formatTaille, inputClass, MessageErreur,
 } from "../../components/ui";
-import { libelleDocument, type Dossier, type DocumentTransporteur, type TypeDocumentTransporteur } from "../../types";
+import { documentsPersonnelsComplets, libelleDocument, type Dossier, type DocumentTransporteur, type TypeDocumentTransporteur } from "../../types";
 
 /** Espace du transporteur avant (et après) la validation : état du compte, documents à fournir, profil. */
 export default function MonDossier() {
@@ -59,6 +59,11 @@ export default function MonDossier() {
       ) : dossier.complet ? (
         <Etat icone={Clock} couleur="bleu" titre="Dossier en cours de vérification">
           Merci ! Notre équipe vérifie vos documents. Vous serez informé dès la validation de votre compte.
+        </Etat>
+      ) : documentsPersonnelsComplets(dossier) ? (
+        <Etat icone={Truck} couleur="orange" titre={t("flotte.dossier.etapeTitre")}>
+          {t("flotte.dossier.etapeTexte")}{" "}
+          <Link to="/transporteur/vehicules/nouveau" className="font-semibold underline">{t("flotte.ajouter")}</Link>
         </Etat>
       ) : (
         <Etat icone={FileText} couleur="orange" titre={bienvenue ? "Bienvenue sur Transigo !" : "Dossier à compléter"}>
@@ -190,7 +195,7 @@ function LigneDocument({ type, expiration, document: doc, modifiable, onChange }
           </div>
           {doc && (
             <p className="mt-1 text-sm text-slate-500">
-              {doc.nomFichier} · {formatTaille(doc.taille)}
+              <span className="break-all">{doc.nomFichier}</span> · {formatTaille(doc.taille)}
               {doc.dateExpiration && <> · expire le {formatDate(doc.dateExpiration)}</>}
             </p>
           )}
