@@ -8,6 +8,9 @@ import org.springframework.web.multipart.MultipartFile;
 import tn.transigo.commun.exception.ApiException;
 import tn.transigo.commun.stockage.StockageService;
 import tn.transigo.commun.stockage.StockageService.FichierStocke;
+import tn.transigo.flotte.ReglesVehicule;
+import tn.transigo.flotte.Vehicule;
+import tn.transigo.flotte.VehiculeRepository;
 import tn.transigo.transporteur.DossierDtos.DocumentDto;
 import tn.transigo.transporteur.DossierDtos.DocumentRequisDto;
 import tn.transigo.transporteur.DossierDtos.DossierDto;
@@ -23,6 +26,7 @@ import tn.transigo.utilisateur.dto.UtilisateurDto;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -33,12 +37,14 @@ public class DossierService {
 
     private final ProfilTransporteurRepository profils;
     private final DocumentTransporteurRepository documents;
+    private final VehiculeRepository vehicules;
     private final StockageService stockage;
 
     public DossierService(ProfilTransporteurRepository profils, DocumentTransporteurRepository documents,
-                          StockageService stockage) {
+                          VehiculeRepository vehicules, StockageService stockage) {
         this.profils = profils;
         this.documents = documents;
+        this.vehicules = vehicules;
         this.stockage = stockage;
     }
 
@@ -46,9 +52,10 @@ public class DossierService {
     public DossierDto dossier(Long utilisateurId) {
         ProfilTransporteur p = profil(utilisateurId);
         List<DocumentTransporteur> docs = documents.findByUtilisateurIdOrderByTypeAsc(utilisateurId);
+        boolean vehicule = vehiculePret(utilisateurId).isPresent();
         return new DossierDto(UtilisateurDto.from(p.getUtilisateur()), ProfilDto.from(p),
                 docs.stream().map(DocumentDto::from).toList(),
-                requis(p, docs), estComplet(p, docs));
+                requis(p, docs), vehicule, estComplet(p, docs) && vehicule);
     }
 
     /** Envoie (ou remplace) un document. Un dossier refusé repasse automatiquement en attente de validation. */
@@ -132,6 +139,17 @@ public class DossierService {
                 .map(DocumentTransporteur::getType)
                 .collect(Collectors.toSet());
         return envoyes.containsAll(typesRequis(p.isSociete()));
+    }
+
+    /**
+     * Premier véhicule de la flotte dont les trois documents ont été envoyés (aucun refusé).
+     * Un transporteur doit en avoir au moins un pour que son compte soit validé.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Vehicule> vehiculePret(Long utilisateurId) {
+        return vehicules.findByTransporteurIdAndSupprimeLeIsNullOrderByCreeLeDesc(utilisateurId).stream()
+                .filter(v -> ReglesVehicule.documentsComplets(v.getDocuments()))
+                .findFirst();
     }
 
     private static List<DocumentRequisDto> requis(ProfilTransporteur p, List<DocumentTransporteur> docs) {

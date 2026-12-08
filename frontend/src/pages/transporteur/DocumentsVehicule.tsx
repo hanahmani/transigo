@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { messageErreur } from "../../api/client";
 import { flotteApi, ouvrirDocument } from "../../api/flotte";
 import {
@@ -8,14 +9,15 @@ import { documentsRequis, type TypeDocument, type Vehicule } from "../../types";
 
 /** Les trois documents obligatoires d'un véhicule, avec envoi et remplacement. */
 export function DocumentsVehicule({ vehicule, onChange }: { vehicule: Vehicule; onChange: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
       {documentsRequis.map((requis) => (
-        <LigneDocument key={requis.type} vehicule={vehicule} type={requis.type} libelle={requis.libelle}
+        <LigneDocument key={requis.type} vehicule={vehicule} type={requis.type} libelle={t(`flotte.documents.${requis.type}`)}
                        expiration={requis.expiration} onChange={onChange} />
       ))}
       <p className="text-xs text-slate-400">
-        Formats acceptés : PDF, JPG, PNG ou WEBP, 5 Mo maximum. Chaque document est vérifié par l'équipe Transigo.
+        {t("flotte.documents.aide")}
       </p>
     </div>
   );
@@ -30,6 +32,7 @@ interface LigneProps {
 }
 
 function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneProps) {
+  const { t } = useTranslation();
   const doc = vehicule.documents.find((d) => d.type === type);
   const etat = doc?.etat ?? "MANQUANT";
   const doitEnvoyer = etat === "MANQUANT" || etat === "REFUSE" || etat === "EXPIRE";
@@ -47,7 +50,7 @@ function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneP
     e.preventDefault();
     if (!fichier) return;
     if (fichier.size > 5 * 1024 * 1024) {
-      setErreur("Fichier trop volumineux (5 Mo maximum)");
+      setErreur(t("flotte.documents.tropGros"));
       return;
     }
     setErreur(null);
@@ -85,19 +88,19 @@ function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneP
           {doc && (
             <p className="mt-1 text-sm text-slate-500">
               {doc.nomFichier} · {formatTaille(doc.taille)}
-              {doc.dateExpiration && <> · expire le <strong>{formatDate(doc.dateExpiration)}</strong></>}
+              {doc.dateExpiration && <> · {t("flotte.documents.expireLe", { date: formatDate(doc.dateExpiration) })}</>}
             </p>
           )}
           {doc?.statut === "REFUSE" && doc.motifRefus && (
-            <p className="mt-1 text-sm text-red-700">Motif du refus : {doc.motifRefus}</p>
+            <p className="mt-1 text-sm text-red-700">{t("flotte.documents.motifRefus", { motif: doc.motifRefus })}</p>
           )}
         </div>
         {doc && (
-          <div className="flex gap-2">
-            <button className={boutonSecondaire} onClick={() => action(() => ouvrirDocument(doc.id))}>Voir</button>
+          <div className="flex flex-wrap gap-2">
+            <button className={boutonSecondaire} onClick={() => action(() => ouvrirDocument(doc.id))}>{t("flotte.documents.voir")}</button>
             {!doitEnvoyer && (
               <button className={boutonSecondaire} onClick={() => setFormulaireOuvert(!formulaireOuvert)}>
-                {formulaireOuvert ? "Annuler" : "Remplacer"}
+                {formulaireOuvert ? t("flotte.documents.annuler") : t("flotte.documents.remplacer")}
               </button>
             )}
             <button className={boutonDanger}
@@ -105,7 +108,7 @@ function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneP
                       await flotteApi.supprimerDocument(vehicule.id, doc.id);
                       onChange();
                     })}>
-              Supprimer
+              {t("flotte.documents.supprimer")}
             </button>
           </div>
         )}
@@ -113,21 +116,21 @@ function LigneDocument({ vehicule, type, libelle, expiration, onChange }: LigneP
 
       {afficherFormulaire && (
         <form onSubmit={envoyer} className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
-          <div className="min-w-56 flex-1">
-            <label className="mb-1 block text-sm font-medium">Fichier *</label>
+          <div className="w-full min-w-0 sm:w-auto sm:min-w-56 sm:flex-1">
+            <label className="mb-1 block text-sm font-medium">{t("flotte.documents.fichier")} *</label>
             <input type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp"
                    className={`${inputClass} py-1.5 file:mr-3 file:rounded file:border-0 file:bg-navy-50 file:px-3 file:py-1 file:text-navy-700`}
                    onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
           </div>
           {expiration && (
             <div>
-              <label className="mb-1 block text-sm font-medium">Date d'expiration *</label>
+              <label className="mb-1 block text-sm font-medium">{t("flotte.documents.dateExpiration")} *</label>
               <input type="date" required min={aujourdhui} className={inputClass}
                      value={dateExpiration} onChange={(e) => setDateExpiration(e.target.value)} />
             </div>
           )}
           <button type="submit" disabled={envoi || !fichier} className={bouton}>
-            {envoi ? "Envoi…" : "Envoyer"}
+            {envoi ? t("flotte.documents.envoi") : t("flotte.documents.envoyer")}
           </button>
         </form>
       )}

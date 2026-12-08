@@ -131,6 +131,8 @@ export interface Dossier {
   profil: ProfilTransporteur;
   documents: DocumentTransporteur[];
   documentsRequis: { type: TypeDocumentTransporteur; expirationObligatoire: boolean; envoye: boolean }[];
+  /** Au moins un véhicule avec ses trois documents envoyés. */
+  vehiculeComplet: boolean;
   complet: boolean;
 }
 
@@ -158,16 +160,23 @@ export interface Page<T> {
 
 // ---------- Flotte (véhicules et leurs documents) ----------
 
-export type TypeDocument = "CARTE_GRISE" | "ASSURANCE" | "VISITE_TECHNIQUE";
+export type TypeDocument = "CERTIFICAT_IMMATRICULATION" | "ASSURANCE" | "CONTROLE_TECHNIQUE";
 export type EtatDocument = "MANQUANT" | "EN_ATTENTE" | "REFUSE" | "EXPIRE" | "EXPIRE_BIENTOT" | "VALIDE";
 export type EtatVehicule = "CONFORME" | "EXPIRE_BIENTOT" | "A_COMPLETER" | "NON_CONFORME";
 
-export interface TypeVehicule {
-  id: number;
-  libelle: string;
-  description: string | null;
-  actif: boolean;
-}
+export type Equipement =
+  | "HAYON_ELEVATEUR" | "CHARIOT_EMBARQUE" | "GROUPE_FRIGORIFIQUE" | "EQUIPEMENT_ADR" | "SANGLES_ARRIMAGE"
+  | "MONTE_MEUBLE" | "COUVERTURES_PROTECTION" | "DIABLE"
+  | "PLATEAU_INTEGRAL" | "TREUIL" | "CHARIOTS_DEPLACEMENT"
+  | "CLIMATISATION" | "WIFI" | "ACCES_PMR" | "SOUTE_BAGAGES" | "MULTIMEDIA";
+
+/** Équipements proposés selon l'activité (même règle que l'enum Equipement du backend). */
+export const EQUIPEMENTS: Record<Activite, Equipement[]> = {
+  MARCHANDISE: ["HAYON_ELEVATEUR", "CHARIOT_EMBARQUE", "GROUPE_FRIGORIFIQUE", "EQUIPEMENT_ADR", "SANGLES_ARRIMAGE"],
+  DEMENAGEMENT: ["HAYON_ELEVATEUR", "MONTE_MEUBLE", "SANGLES_ARRIMAGE", "COUVERTURES_PROTECTION", "DIABLE"],
+  REMORQUAGE: ["PLATEAU_INTEGRAL", "TREUIL", "CHARIOTS_DEPLACEMENT"],
+  BUS: ["CLIMATISATION", "WIFI", "ACCES_PMR", "SOUTE_BAGAGES", "MULTIMEDIA"],
+};
 
 export interface DocumentVehicule {
   id: number;
@@ -183,13 +192,17 @@ export interface DocumentVehicule {
 
 export interface Vehicule {
   id: number;
+  categorie: CategorieVehicule;
+  activite: Activite;
+  pays: string;
   immatriculation: string;
-  type: TypeVehicule;
   marque: string | null;
   modele: string | null;
   annee: number | null;
-  capaciteTonnes: number;
+  capaciteTonnes: number | null;
   volumeM3: number | null;
+  nbPlaces: number | null;
+  equipements: Equipement[];
   disponible: boolean;
   etatConformite: EtatVehicule;
   utilisable: boolean;
@@ -205,13 +218,9 @@ export interface DocumentEnAttente {
   entreprise: string | null;
 }
 
-export const documentsRequis: { type: TypeDocument; libelle: string; expiration: boolean }[] = [
-  { type: "CARTE_GRISE", libelle: "Carte grise", expiration: false },
-  { type: "ASSURANCE", libelle: "Attestation d'assurance", expiration: true },
-  { type: "VISITE_TECHNIQUE", libelle: "Visite technique", expiration: true },
+/** Les trois documents d'un véhicule (libellés dans les traductions : flotte.documents.*). */
+export const documentsRequis: { type: TypeDocument; expiration: boolean }[] = [
+  { type: "CERTIFICAT_IMMATRICULATION", expiration: false },
+  { type: "ASSURANCE", expiration: true },
+  { type: "CONTROLE_TECHNIQUE", expiration: true },
 ];
-
-/** Libellés des documents de véhicule (à ne pas confondre avec libelleDocument, documents du transporteur). */
-export const libelleDocumentVehicule = Object.fromEntries(
-  documentsRequis.map((d) => [d.type, d.libelle]),
-) as Record<TypeDocument, string>;

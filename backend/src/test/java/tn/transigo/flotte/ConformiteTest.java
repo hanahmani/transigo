@@ -26,9 +26,9 @@ class ConformiteTest {
 
     private static List<DocumentVehicule> dossierValide() {
         return List.of(
-                doc(TypeDocument.CARTE_GRISE, StatutDocument.VALIDE, null),
+                doc(TypeDocument.CERTIFICAT_IMMATRICULATION, StatutDocument.VALIDE, null),
                 doc(TypeDocument.ASSURANCE, StatutDocument.VALIDE, AUJOURDHUI.plusMonths(6)),
-                doc(TypeDocument.VISITE_TECHNIQUE, StatutDocument.VALIDE, AUJOURDHUI.plusMonths(6)));
+                doc(TypeDocument.CONTROLE_TECHNIQUE, StatutDocument.VALIDE, AUJOURDHUI.plusMonths(6)));
     }
 
     @Test
@@ -60,7 +60,7 @@ class ConformiteTest {
     }
 
     @Test
-    void dossierSansVisiteTechniqueEstACompleter() {
+    void dossierSansControleTechniqueEstACompleter() {
         var docs = dossierValide().subList(0, 2);
         assertEquals(EtatVehicule.A_COMPLETER, Conformite.etatVehicule(docs, AUJOURDHUI));
     }
@@ -68,9 +68,9 @@ class ConformiteTest {
     @Test
     void documentRefuseRendLeVehiculeNonConforme() {
         var docs = List.of(
-                doc(TypeDocument.CARTE_GRISE, StatutDocument.REFUSE, null),
+                doc(TypeDocument.CERTIFICAT_IMMATRICULATION, StatutDocument.REFUSE, null),
                 doc(TypeDocument.ASSURANCE, StatutDocument.VALIDE, AUJOURDHUI.plusMonths(6)),
-                doc(TypeDocument.VISITE_TECHNIQUE, StatutDocument.EN_ATTENTE, AUJOURDHUI.plusMonths(6)));
+                doc(TypeDocument.CONTROLE_TECHNIQUE, StatutDocument.EN_ATTENTE, AUJOURDHUI.plusMonths(6)));
         assertEquals(EtatVehicule.NON_CONFORME, Conformite.etatVehicule(docs, AUJOURDHUI));
     }
 
@@ -85,7 +85,10 @@ class ConformiteTest {
     }
 
     @Test
-    void immatriculationEstNormalisee() {
-        assertEquals("123 TU 4567", VehiculeService.normaliser("  123  tu   4567 "));
+    void vehiculeSupprimeNestPasUtilisable() {
+        Vehicule v = new Vehicule();
+        v.getDocuments().addAll(dossierValide());
+        v.setSupprimeLe(java.time.Instant.now());
+        assertFalse(Conformite.estUtilisable(v, AUJOURDHUI));
     }
 }

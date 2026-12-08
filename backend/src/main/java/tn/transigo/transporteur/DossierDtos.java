@@ -67,6 +67,8 @@ public final class DossierDtos {
             ProfilDto profil,
             List<DocumentDto> documents,
             List<DocumentRequisDto> documentsRequis,
+            /** Au moins un véhicule avec ses trois documents envoyés. */
+            boolean vehiculeComplet,
             boolean complet
     ) {
     }

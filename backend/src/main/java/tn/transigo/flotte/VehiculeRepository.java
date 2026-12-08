@@ -8,14 +8,14 @@ import java.util.Optional;
 
 public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
 
-    /** Charge le type et les documents en une seule requête (évite le problème N+1). */
-    @EntityGraph(attributePaths = {"type", "documents"})
-    List<Vehicule> findByTransporteurIdOrderByCreeLeDesc(Long transporteurId);
+    /** Véhicules non supprimés, avec catégorie, documents et équipements en une requête. */
+    @EntityGraph(attributePaths = {"categorie", "documents", "equipements"})
+    List<Vehicule> findByTransporteurIdAndSupprimeLeIsNullOrderByCreeLeDesc(Long transporteurId);
 
-    @EntityGraph(attributePaths = {"type", "documents", "transporteur"})
-    Optional<Vehicule> findWithDetailsById(Long id);
+    @EntityGraph(attributePaths = {"categorie", "documents", "equipements", "transporteur"})
+    Optional<Vehicule> findWithDetailsByIdAndSupprimeLeIsNull(Long id);
 
-    boolean existsByImmatriculation(String immatriculation);
+    boolean existsByPaysCodeAndImmatriculationAndSupprimeLeIsNull(String paysCode, String immatriculation);
 
-    boolean existsByImmatriculationAndIdNot(String immatriculation, Long id);
+    boolean existsByPaysCodeAndImmatriculationAndSupprimeLeIsNullAndIdNot(String paysCode, String immatriculation, Long id);
 }

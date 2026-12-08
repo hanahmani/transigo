@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BadgeCheck, CircleAlert, Clock, FileText } from "lucide-react";
+import { BadgeCheck, CircleAlert, Clock, FileText, Truck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { messageErreur } from "../../api/client";
 import { dossierApi, ouvrirDocument } from "../../api/dossier";
 import { useAuth } from "../../auth/AuthContext";
@@ -12,6 +13,7 @@ import { libelleDocument, type Dossier, type DocumentTransporteur, type TypeDocu
 
 /** Espace du transporteur avant (et après) la validation : état du compte, documents à fournir, profil. */
 export default function MonDossier() {
+  const { t } = useTranslation();
   const { recharger } = useAuth();
   const location = useLocation();
   const bienvenue = (location.state as { bienvenue?: boolean } | null)?.bienvenue;
@@ -76,10 +78,29 @@ export default function MonDossier() {
           ))}
         </div>
         <p className="mt-2 text-xs text-slate-400">
-          Formats acceptés : PDF, JPG, PNG ou WEBP, 5 Mo maximum. La carte grise et l'assurance seront demandées
-          pour chaque véhicule, dans la gestion de la flotte.
+          Formats acceptés : PDF, JPG, PNG ou WEBP, 5 Mo maximum. Les documents de chaque véhicule
+          s'envoient depuis la flotte.
         </p>
       </section>
+
+      {statut !== "ACTIF" && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-navy-900">{t("flotte.dossier.titre")}</h2>
+          <div className={`${carte} flex flex-col gap-4 p-4 sm:flex-row sm:items-center`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+              dossier.vehiculeComplet ? "bg-green-50 text-green-700" : "bg-brand-50 text-brand-600"
+            }`}>
+              {dossier.vehiculeComplet ? <BadgeCheck size={22} aria-hidden="true" /> : <Truck size={22} aria-hidden="true" />}
+            </span>
+            <p className="flex-1 text-sm text-slate-600">
+              {dossier.vehiculeComplet ? t("flotte.dossier.fait") : t("flotte.dossier.aFaire")}
+            </p>
+            <Link to="/transporteur/vehicules" className={dossier.vehiculeComplet ? boutonSecondaire : bouton}>
+              {t("flotte.dossier.bouton")}
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-navy-900">Mon profil</h2>

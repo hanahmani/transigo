@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import type { EtatDocument, EtatVehicule } from "../types";
 
@@ -70,28 +71,28 @@ export function formatTelephone(tel: string | null) {
 
 // ---------- Badges de la flotte ----------
 
-const etatsDocument: Record<EtatDocument, { libelle: string; couleur: Couleur }> = {
-  MANQUANT: { libelle: "Manquant", couleur: "gris" },
-  EN_ATTENTE: { libelle: "En vérification", couleur: "bleu" },
-  REFUSE: { libelle: "Refusé", couleur: "rouge" },
-  EXPIRE: { libelle: "Expiré", couleur: "rouge" },
-  EXPIRE_BIENTOT: { libelle: "Expire bientôt", couleur: "orange" },
-  VALIDE: { libelle: "Valide", couleur: "vert" },
+const couleursDocument: Record<EtatDocument, Couleur> = {
+  MANQUANT: "gris",
+  EN_ATTENTE: "bleu",
+  REFUSE: "rouge",
+  EXPIRE: "rouge",
+  EXPIRE_BIENTOT: "orange",
+  VALIDE: "vert",
 };
 
-const etatsVehicule: Record<EtatVehicule, { libelle: string; couleur: Couleur }> = {
-  CONFORME: { libelle: "Conforme", couleur: "vert" },
-  EXPIRE_BIENTOT: { libelle: "Document à renouveler", couleur: "orange" },
-  A_COMPLETER: { libelle: "Dossier incomplet", couleur: "gris" },
-  NON_CONFORME: { libelle: "Non conforme", couleur: "rouge" },
+const couleursVehicule: Record<EtatVehicule, Couleur> = {
+  CONFORME: "vert",
+  EXPIRE_BIENTOT: "orange",
+  A_COMPLETER: "gris",
+  NON_CONFORME: "rouge",
 };
 
 export function BadgeDocument({ etat }: { etat: EtatDocument }) {
-  const e = etatsDocument[etat];
-  return <Badge couleur={e.couleur}>{e.libelle}</Badge>;
+  const { t } = useTranslation();
+  return <Badge couleur={couleursDocument[etat]}>{t(`flotte.etatsDocument.${etat}`)}</Badge>;
 }
 
 export function BadgeVehicule({ etat }: { etat: EtatVehicule }) {
-  const e = etatsVehicule[etat];
-  return <Badge couleur={e.couleur}>{e.libelle}</Badge>;
+  const { t } = useTranslation();
+  return <Badge couleur={couleursVehicule[etat]}>{t(`flotte.etatsVehicule.${etat}`)}</Badge>;
 }

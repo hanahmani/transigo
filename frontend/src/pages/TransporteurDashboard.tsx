@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { flotteApi } from "../api/flotte";
 import { useAuth } from "../auth/AuthContext";
 import { CarteIndicateur } from "../components/AppLayout";
 import { BadgeDocument, carte, formatDate } from "../components/ui";
-import { libelleDocumentVehicule, type DocumentVehicule, type Vehicule } from "../types";
+import type { DocumentVehicule, Vehicule } from "../types";
 
 interface Alerte {
   vehicule: Vehicule;
@@ -12,6 +13,7 @@ interface Alerte {
 }
 
 export default function TransporteurDashboard() {
+  const { t } = useTranslation();
   const { utilisateur } = useAuth();
   const [vehicules, setVehicules] = useState<Vehicule[] | null>(null);
 
@@ -30,31 +32,34 @@ export default function TransporteurDashboard() {
   return (
     <>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-navy-900">Bonjour {utilisateur?.prenom}</h1>
-        <p className="text-slate-500">
-          Votre espace transporteur
-        </p>
+        <h1 className="text-2xl font-bold text-navy-900">{t("app.bonjour", { prenom: utilisateur?.prenom })}</h1>
+        <p className="text-slate-500">{t("app.espaceTransporteur")}</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <CarteIndicateur titre="Véhicules" valeur={vehicules?.length} note="Dans votre flotte" />
-        <CarteIndicateur titre="Véhicules utilisables" valeur={vehicules?.filter((v) => v.utilisable).length}
-                         note="Disponibles et en règle" />
-        <CarteIndicateur titre="Demandes disponibles" note="Étape Annonces" />
-        <CarteIndicateur titre="Offres envoyées" note="Étape Offres" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <CarteIndicateur titre={t("flotte.indicateurs.vehicules")} valeur={vehicules?.length}
+                         note={t("flotte.indicateurs.vehiculesNote")} />
+        <CarteIndicateur titre={t("flotte.indicateurs.utilisables")} valeur={vehicules?.filter((v) => v.utilisable).length}
+                         note={t("flotte.indicateurs.utilisablesNote")} />
+        <CarteIndicateur titre={t("app.demandes")} note={t("app.demandesNote")} />
+        <CarteIndicateur titre={t("app.offres")} note={t("app.offresNote")} />
       </div>
 
       {(alertes.length > 0 || incomplets.length > 0) && (
         <section className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold text-navy-900">À traiter</h2>
+          <h2 className="mb-3 text-lg font-semibold text-navy-900">{t("flotte.alertes.titre")}</h2>
           <div className={`${carte} divide-y divide-slate-100`}>
             {alertes.map(({ vehicule, document }) => (
               <Link key={document.id} to={`/transporteur/vehicules/${vehicule.id}`}
                     className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50">
                 <span>
-                  <strong>{libelleDocumentVehicule[document.type]}</strong> du véhicule {vehicule.immatriculation}
+                  {t("flotte.alertes.document", {
+                    document: t(`flotte.documents.${document.type}`), immatriculation: vehicule.immatriculation,
+                  })}
                   {document.dateExpiration && document.etat !== "REFUSE" &&
-                    <span className="text-slate-500"> · échéance {formatDate(document.dateExpiration)}</span>}
+                    <span className="text-slate-500">
+                      {" · "}{t("flotte.alertes.echeance", { date: formatDate(document.dateExpiration) })}
+                    </span>}
                 </span>
                 <BadgeDocument etat={document.etat} />
               </Link>
@@ -62,8 +67,8 @@ export default function TransporteurDashboard() {
             {incomplets.map((v) => (
               <Link key={`incomplet-${v.id}`} to={`/transporteur/vehicules/${v.id}`}
                     className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50">
-                <span>Dossier du véhicule <strong>{v.immatriculation}</strong> à compléter ou en vérification</span>
-                <span className="text-sm text-navy-700">Voir →</span>
+                <span>{t("flotte.alertes.incomplet", { immatriculation: v.immatriculation })}</span>
+                <span className="text-sm text-navy-700">{t("app.voir")}</span>
               </Link>
             ))}
           </div>
@@ -72,12 +77,10 @@ export default function TransporteurDashboard() {
 
       {vehicules?.length === 0 && (
         <div className={`${carte} mt-8 p-6`}>
-          <p className="font-semibold text-navy-900">Commencez par déclarer votre flotte</p>
-          <p className="mt-1 text-slate-500">
-            Vos véhicules et leurs documents sont nécessaires pour répondre aux demandes des clients.
-          </p>
+          <p className="font-semibold text-navy-900">{t("flotte.alertes.commencer")}</p>
+          <p className="mt-1 text-slate-500">{t("flotte.alertes.commencerTexte")}</p>
           <Link to="/transporteur/vehicules/nouveau" className="mt-4 inline-block font-semibold text-brand-600 hover:underline">
-            Ajouter un véhicule →
+            {t("flotte.ajouter")}
           </Link>
         </div>
       )}

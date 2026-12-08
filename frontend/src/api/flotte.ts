@@ -1,26 +1,21 @@
 import { api } from "./client";
-import type { DocumentEnAttente, DocumentVehicule, TypeDocument, TypeVehicule, Vehicule } from "../types";
+import type { DocumentEnAttente, DocumentVehicule, Equipement, TypeDocument, Vehicule } from "../types";
 
 export interface VehiculeData {
-  typeVehiculeId: number;
+  categorieId: number;
+  pays: string;
   immatriculation: string;
   marque: string;
   modele: string;
   annee: number | null;
-  capaciteTonnes: number;
+  capaciteTonnes: number | null;
   volumeM3: number | null;
-}
-
-export interface TypeVehiculeData {
-  libelle: string;
-  description: string;
-  actif?: boolean;
+  nbPlaces: number | null;
+  equipements: Equipement[];
 }
 
 /** Espace transporteur */
 export const flotteApi = {
-  typesActifs: () => api.get<TypeVehicule[]>("/types-vehicule").then((r) => r.data),
-
   mesVehicules: () => api.get<Vehicule[]>("/transporteur/vehicules").then((r) => r.data),
 
   vehicule: (id: number) => api.get<Vehicule>(`/transporteur/vehicules/${id}`).then((r) => r.data),
@@ -49,14 +44,6 @@ export const flotteApi = {
 
 /** Espace administrateur */
 export const adminFlotteApi = {
-  tousTypes: () => api.get<TypeVehicule[]>("/admin/types-vehicule").then((r) => r.data),
-
-  creerType: (data: TypeVehiculeData) =>
-    api.post<TypeVehicule>("/admin/types-vehicule", data).then((r) => r.data),
-
-  modifierType: (id: number, data: TypeVehiculeData) =>
-    api.put<TypeVehicule>(`/admin/types-vehicule/${id}`, data).then((r) => r.data),
-
   documentsEnAttente: () => api.get<DocumentEnAttente[]>("/admin/documents/en-attente").then((r) => r.data),
 
   valider: (id: number) => api.put(`/admin/documents/${id}/valider`),

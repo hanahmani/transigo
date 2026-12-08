@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.commun.exception.ApiException;
+import tn.transigo.flotte.Vehicule;
 import tn.transigo.transporteur.DossierDtos.DossierDto;
 import tn.transigo.transporteur.DossierDtos.PageDto;
 import tn.transigo.transporteur.DossierDtos.TransporteurResumeDto;
@@ -60,7 +61,10 @@ public class AdminTransporteurService {
         return dossierService.dossier(id);
     }
 
-    /** Valide le compte : le dossier doit être complet ; les documents en attente sont validés avec lui. */
+    /**
+     * Valide le compte : le dossier doit être complet et au moins un véhicule doit avoir ses trois documents.
+     * Les documents en attente (du transporteur et de ce véhicule) sont validés avec lui.
+     */
     public DossierDto valider(Long id) {
         Utilisateur u = transporteur(id);
         if (!A_TRAITER.contains(u.getStatut())) {
@@ -73,8 +77,14 @@ public class AdminTransporteurService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DOSSIER_INCOMPLET",
                     "Dossier incomplet : tous les documents exigés doivent être envoyés avant la validation.");
         }
+        Vehicule vehicule = dossierService.vehiculePret(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "VEHICULE_MANQUANT",
+                        "Le transporteur doit enregistrer au moins un véhicule avec ses trois documents."));
         docs.stream().filter(d -> d.getStatut() == StatutDocument.EN_ATTENTE)
                 .forEach(d -> d.setStatut(StatutDocument.VALIDE));
+        vehicule.getDocuments().stream()
+                .filter(d -> d.getStatut() == tn.transigo.flotte.document.StatutDocument.EN_ATTENTE)
+                .forEach(d -> d.setStatut(tn.transigo.flotte.document.StatutDocument.VALIDE));
         u.setStatut(StatutCompte.ACTIF);
         p.setMotifRefus(null);
         p.setValideLe(Instant.now());
@@ -96,7 +106,8 @@ public class AdminTransporteurService {
 
     private TransporteurResumeDto resume(Utilisateur u) {
         ProfilTransporteur p = profils.findWithDetailsByUtilisateurId(u.getId()).orElse(null);
-        boolean complet = p != null && DossierService.estComplet(p, documents.findByUtilisateurIdOrderByTypeAsc(u.getId()));
+        boolean complet = p != null && DossierService.estComplet(p, documents.findByUtilisateurIdOrderByTypeAsc(u.getId()))
+                && dossierService.vehiculePret(u.getId()).isPresent();
         return new TransporteurResumeDto(u.getId(), u.getPrenom(), u.getNom(), u.getTelephone(),
                 p == null ? null : p.getVille(),
                 u.getPaysCode(),

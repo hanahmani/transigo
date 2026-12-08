@@ -15,7 +15,6 @@ import VehiculeDetail from "./pages/transporteur/VehiculeDetail";
 import Transporteurs from "./pages/admin/Transporteurs";
 import TransporteurDetail from "./pages/admin/TransporteurDetail";
 import DocumentsEnAttente from "./pages/admin/DocumentsEnAttente";
-import TypesVehicule from "./pages/admin/TypesVehicule";
 
 export default function App() {
   return (
@@ -40,18 +39,19 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* Transporteur : le dossier est accessible avant la validation, le reste exige un compte validé */}
+          {/* Transporteur : le dossier et la flotte sont accessibles avant la validation
+              (un véhicule avec ses documents est exigé pour valider le compte) ; le reste exige un compte validé */}
           <Route element={<ProtectedRoute roles={["TRANSPORTEUR"]} />}>
             <Route element={<AppLayout />}>
               <Route path="/transporteur/dossier" element={<MonDossier />} />
+              <Route path="/transporteur/vehicules" element={<MesVehicules />} />
+              <Route path="/transporteur/vehicules/nouveau" element={<VehiculeNouveau />} />
+              <Route path="/transporteur/vehicules/:id" element={<VehiculeDetail />} />
             </Route>
           </Route>
           <Route element={<ProtectedRoute roles={["TRANSPORTEUR"]} actif />}>
             <Route element={<AppLayout />}>
               <Route path="/transporteur" element={<TransporteurDashboard />} />
-              <Route path="/transporteur/vehicules" element={<MesVehicules />} />
-              <Route path="/transporteur/vehicules/nouveau" element={<VehiculeNouveau />} />
-              <Route path="/transporteur/vehicules/:id" element={<VehiculeDetail />} />
             </Route>
           </Route>
 
@@ -61,7 +61,6 @@ export default function App() {
               <Route path="/admin" element={<Transporteurs />} />
               <Route path="/admin/transporteurs/:id" element={<TransporteurDetail />} />
               <Route path="/admin/documents" element={<DocumentsEnAttente />} />
-              <Route path="/admin/types-vehicule" element={<TypesVehicule />} />
             </Route>
           </Route>
 

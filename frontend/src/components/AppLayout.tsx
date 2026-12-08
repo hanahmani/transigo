@@ -1,27 +1,27 @@
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { libelleRole, type Utilisateur } from "../types";
 
-/** Menu de chaque espace (un transporteur non validé n'a accès qu'à son dossier). */
-function menu(u: Utilisateur): { to: string; libelle: string }[] {
+/** Menu de chaque espace (avant sa validation, un transporteur accède à son dossier et à sa flotte). */
+function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
   if (u.role === "ADMIN")
     return [
       { to: "/admin", libelle: "Transporteurs" },
       { to: "/admin/documents", libelle: "Documents" },
-      { to: "/admin/types-vehicule", libelle: "Types de véhicule" },
     ];
-  if (u.role === "CLIENT") return [{ to: "/client", libelle: "Tableau de bord" }];
-  return u.statut === "ACTIF"
-    ? [
-        { to: "/transporteur", libelle: "Tableau de bord" },
-        { to: "/transporteur/vehicules", libelle: "Ma flotte" },
-        { to: "/transporteur/dossier", libelle: "Mon dossier" },
-      ]
-    : [{ to: "/transporteur/dossier", libelle: "Mon dossier" }];
+  if (u.role === "CLIENT") return [{ to: "/client", libelle: t("app.tableauDeBord") }];
+  const flotte = [
+    { to: "/transporteur/vehicules", libelle: t("app.maFlotte") },
+    { to: "/transporteur/dossier", libelle: t("app.monDossier") },
+  ];
+  return u.statut === "ACTIF" ? [{ to: "/transporteur", libelle: t("app.tableauDeBord") }, ...flotte] : flotte.reverse();
 }
 
 /** En-tête commun aux espaces connectés. */
 export function AppLayout() {
+  const { t, i18n } = useTranslation();
   const { utilisateur, deconnexion } = useAuth();
   const navigate = useNavigate();
 
@@ -30,7 +30,7 @@ export function AppLayout() {
     navigate("/connexion", { replace: true });
   }
 
-  const liens = utilisateur ? menu(utilisateur) : [];
+  const liens = utilisateur ? menu(utilisateur, t) : [];
 
   return (
     <div className="min-h-screen">
@@ -54,14 +54,19 @@ export function AppLayout() {
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <div className="hidden text-right text-sm sm:block">
               <div className="font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
               <div className="text-navy-100">{utilisateur && libelleRole[utilisateur.role]}</div>
             </div>
+            <button onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
+                    className="rounded-lg px-2 py-1.5 text-sm font-semibold text-navy-100 transition hover:bg-white/10"
+                    lang={i18n.language === "en" ? "fr" : "en"}>
+              {i18n.language === "en" ? "FR" : "EN"}
+            </button>
             <button onClick={quitter}
                     className="rounded-lg border border-white/30 px-3 py-1.5 text-sm transition hover:bg-white/10">
-              Déconnexion
+              {t("app.deconnexion")}
             </button>
           </div>
         </div>
@@ -77,7 +82,7 @@ export function AppLayout() {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6" dir="ltr" lang="fr">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <Outlet />
       </main>
     </div>
@@ -87,10 +92,10 @@ export function AppLayout() {
 /** Carte d'indicateur du tableau de bord. */
 export function CarteIndicateur({ titre, valeur, note }: { titre: string; valeur?: number | string; note: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <p className="text-sm text-slate-500">{titre}</p>
-      <p className="mt-2 text-3xl font-bold text-navy-800">{valeur ?? "—"}</p>
-      <p className="mt-1 text-xs text-slate-400">{note}</p>
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-5">
+      <p className="truncate text-xs text-slate-500 sm:text-sm">{titre}</p>
+      <p className="mt-1 text-2xl font-bold text-navy-800 sm:mt-2 sm:text-3xl">{valeur ?? "—"}</p>
+      <p className="mt-1 hidden text-xs text-slate-400 sm:block">{note}</p>
     </div>
   );
 }

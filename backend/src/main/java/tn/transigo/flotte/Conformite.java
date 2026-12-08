@@ -70,7 +70,7 @@ public final class Conformite {
     /** Règle métier : seul un véhicule disponible et en règle peut être proposé dans une offre (étape 4). */
     public static boolean estUtilisable(Vehicule vehicule, LocalDate aujourdhui) {
         EtatVehicule etat = etatVehicule(vehicule.getDocuments(), aujourdhui);
-        return vehicule.isDisponible()
+        return vehicule.isDisponible() && vehicule.getSupprimeLe() == null
                 && (etat == EtatVehicule.CONFORME || etat == EtatVehicule.EXPIRE_BIENTOT);
     }
 }

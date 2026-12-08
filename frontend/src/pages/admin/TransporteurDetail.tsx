@@ -66,7 +66,7 @@ export default function TransporteurDetail() {
           {aTraiter && !refus && (
             <div className="flex gap-2">
               <button className={boutonNavy} disabled={envoi || !dossier.complet}
-                      title={dossier.complet ? undefined : "Tous les documents exigés doivent être envoyés"}
+                      title={dossier.complet ? undefined : "Il faut tous les documents exigés et au moins un véhicule avec ses trois documents"}
                       onClick={() => action(() => adminApi.valider(u.id), "Compte validé : le transporteur peut maintenant travailler.")}>
                 Valider le compte
               </button>
@@ -102,7 +102,10 @@ export default function TransporteurDetail() {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-navy-900">
-          Documents {dossier.complet ? <Badge couleur="vert">Complet</Badge> : <Badge couleur="orange">Incomplet</Badge>}
+          Documents {dossier.complet ? <Badge couleur="vert">Complet</Badge> : <Badge couleur="orange">Incomplet</Badge>}{" "}
+          {dossier.vehiculeComplet
+            ? <Badge couleur="vert">Véhicule prêt</Badge>
+            : <Badge couleur="orange">Aucun véhicule complet</Badge>}
         </h2>
         <div className={`${carte} divide-y divide-slate-100`}>
           {dossier.documentsRequis.map((r) => {

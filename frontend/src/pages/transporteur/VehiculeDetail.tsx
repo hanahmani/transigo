@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { messageErreur } from "../../api/client";
 import { flotteApi } from "../../api/flotte";
+import { useLibelle } from "../../api/referentiel";
+import { resumeCapacite } from "../../components/flotte";
 import {
   BadgeVehicule, boutonDanger, boutonSecondaire, carte, MessageErreur, MessageSucces,
 } from "../../components/ui";
-import type { Vehicule } from "../../types";
+import { drapeau, type Vehicule } from "../../types";
 import { DocumentsVehicule } from "./DocumentsVehicule";
 import { VehiculeFormulaire } from "./VehiculeFormulaire";
 
 export default function VehiculeDetail() {
+  const { t } = useTranslation();
+  const { libelle } = useLibelle();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,11 +35,11 @@ export default function VehiculeDetail() {
     return (
       <div className="space-y-4">
         <MessageErreur>{erreur}</MessageErreur>
-        <Link to="/transporteur/vehicules" className="text-navy-700 hover:underline">← Retour à ma flotte</Link>
+        <Link to="/transporteur/vehicules" className="text-navy-700 hover:underline">← {t("flotte.detail.retour")}</Link>
       </div>
     );
   }
-  if (!vehicule) return <p className="text-slate-500">Chargement…</p>;
+  if (!vehicule) return <p className="text-slate-500">{t("app.chargement")}</p>;
 
   async function basculerDisponibilite() {
     try {
@@ -56,69 +61,68 @@ export default function VehiculeDetail() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link to="/transporteur/vehicules" className="text-sm text-navy-700 hover:underline">← Ma flotte</Link>
+        <Link to="/transporteur/vehicules" className="text-sm text-navy-700 hover:underline">← {t("flotte.detail.retour")}</Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-navy-900">{vehicule.immatriculation}</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-bold tracking-wide text-navy-900">
+                {vehicule.immatriculation} <span className="text-xl" title={vehicule.pays}>{drapeau(vehicule.pays)}</span>
+              </h1>
               <BadgeVehicule etat={vehicule.etatConformite} />
             </div>
             <p className="text-slate-500">
-              {vehicule.type.libelle} · {vehicule.capaciteTonnes} t
-              {vehicule.volumeM3 ? ` · ${vehicule.volumeM3} m³` : ""}
+              {libelle(vehicule.categorie)} · {resumeCapacite(vehicule, t)}
               {vehicule.marque ? ` · ${vehicule.marque} ${vehicule.modele ?? ""}` : ""}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button className={boutonSecondaire} onClick={basculerDisponibilite}>
-              {vehicule.disponible ? "Marquer indisponible" : "Marquer disponible"}
+              {vehicule.disponible ? t("flotte.detail.marquerIndisponible") : t("flotte.detail.marquerDisponible")}
             </button>
             {confirmerSuppression ? (
               <>
-                <button className={boutonDanger} onClick={supprimer}>Confirmer la suppression</button>
-                <button className={boutonSecondaire} onClick={() => setConfirmerSuppression(false)}>Annuler</button>
+                <button className={boutonDanger} onClick={supprimer}>{t("flotte.detail.confirmer")}</button>
+                <button className={boutonSecondaire} onClick={() => setConfirmerSuppression(false)}>{t("flotte.detail.annuler")}</button>
               </>
             ) : (
-              <button className={boutonDanger} onClick={() => setConfirmerSuppression(true)}>Supprimer</button>
+              <button className={boutonDanger} onClick={() => setConfirmerSuppression(true)}>{t("flotte.detail.supprimer")}</button>
             )}
           </div>
         </div>
       </div>
 
       {nouveau && vehicule.documents.length === 0 && (
-        <MessageSucces>Véhicule enregistré. Envoyez maintenant ses trois documents pour qu'il puisse être proposé aux clients.</MessageSucces>
+        <MessageSucces>{t("flotte.detail.enregistre")}</MessageSucces>
       )}
       {succes && <MessageSucces>{succes}</MessageSucces>}
       {erreur && <MessageErreur>{erreur}</MessageErreur>}
 
       <div className={`${carte} p-4 text-sm`}>
         {vehicule.utilisable ? (
-          <span className="text-green-700">✓ Ce véhicule peut être proposé dans vos offres.</span>
+          <span className="text-green-700">✓ {t("flotte.detail.utilisable")}</span>
         ) : (
           <span className="text-slate-600">
-            Ce véhicule ne peut pas encore être proposé dans vos offres :{" "}
-            {!vehicule.disponible
-              ? "il est marqué indisponible."
-              : "tous ses documents doivent être envoyés, validés et à jour."}
+            {t("flotte.detail.nonUtilisable")}{" "}
+            {!vehicule.disponible ? t("flotte.detail.raisonIndisponible") : t("flotte.detail.raisonDocuments")}
           </span>
         )}
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-navy-900">Documents</h2>
+        <h2 className="mb-3 text-lg font-semibold text-navy-900">{t("flotte.detail.documents")}</h2>
         <DocumentsVehicule vehicule={vehicule} onChange={charger} />
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-navy-900">Informations du véhicule</h2>
-        <div className={`${carte} p-6`}>
+        <h2 className="mb-3 text-lg font-semibold text-navy-900">{t("flotte.detail.informations")}</h2>
+        <div className={`${carte} p-4 sm:p-6`}>
           <VehiculeFormulaire
             initial={vehicule}
-            libelleBouton="Enregistrer les modifications"
+            libelleBouton={t("flotte.detail.enregistrer")}
             onSubmit={async (data) => {
               setSucces(null);
               setVehicule(await flotteApi.modifier(vehicule.id, data));
-              setSucces("Modifications enregistrées.");
+              setSucces(t("flotte.detail.modifie"));
             }}
           />
         </div>

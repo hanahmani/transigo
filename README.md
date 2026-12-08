@@ -12,8 +12,8 @@
 | # | Étape | Contenu | État |
 |---|---|---|---|
 | 1 | Socle | Authentification JWT + refresh token, rôles | ✅ |
-| 2 | **Inscription** | Client en 4 étapes, transporteur en 5 étapes, code SMS, dossier transporteur, validation admin, FR/AR | ✅ |
-| 3 | Flotte | Véhicules par activité, équipements, carte grise / assurance / visite technique | À venir |
+| 2 | Inscription | Client en 4 étapes, transporteur en 5 étapes, code SMS, dossier transporteur, validation admin, FR/EN | ✅ |
+| 3 | **Flotte** | Véhicules par activité (catégorie, capacité, équipements), plaque contrôlée par pays, certificat d'immatriculation / assurance / contrôle technique, alertes d'expiration, un véhicule complet exigé pour valider le compte | ✅ |
 | 4 | Annonces | Modèle commun + 4 formulaires (fret, déménagement, remorquage, bus), carte, distance | À venir |
 | 5 | Offres et confirmation | Offres des transporteurs, comparaison, confirmation en un clic, commission paramétrable | À venir |
 | 6 | Suivi et avis | Statuts de la course, livraison, notation du transporteur | À venir |
@@ -111,6 +111,13 @@ docker compose logs -f backend     # pour lire les codes SMS en développement
 | GET | `/api/admin/transporteurs?statut=…&page=…` | ADMIN |
 | GET | `/api/admin/transporteurs/{id}` | ADMIN |
 | PUT | `/api/admin/transporteurs/{id}/valider` · `/refuser` | ADMIN |
+| GET / POST | `/api/transporteur/vehicules` | TRANSPORTEUR (avant et après validation) |
+| GET / PUT / DELETE | `/api/transporteur/vehicules/{id}` | TRANSPORTEUR (DELETE = retrait réversible) |
+| PATCH | `/api/transporteur/vehicules/{id}/disponibilite` | TRANSPORTEUR |
+| POST / DELETE | `/api/transporteur/vehicules/{id}/documents` | TRANSPORTEUR |
+| GET | `/api/documents/{id}/fichier` | Propriétaire ou ADMIN |
+| GET | `/api/admin/documents/en-attente` | ADMIN |
+| PUT | `/api/admin/documents/{id}/valider` · `/refuser` | ADMIN |
 
 ## Statuts d'un compte
 
@@ -135,9 +142,10 @@ Une inscription jamais vérifiée est supprimée après 24 h. Les routes métier
 1. **Client** : *Créer un compte client* → prénom, nom, pays → téléphone (choisissez l'indicatif, ex. +33 6 12 34 56 78) et mot de passe → copiez le code affiché dans la console du backend → vous arrivez sur votre espace.
 2. **Transporteur** : *Créer un compte transporteur* → choisissez *Transport de marchandise* et *Remorquage* → un véhicule pour chacune → informations pro (choisissez la France comme pays, cochez « société » et testez un n° de TVA invalide ; cochez « Toute l'Union européenne » et quelques gouvernorats tunisiens) → identifiants → code SMS.
 3. Vous arrivez sur *Mon dossier* : envoyez la pièce d'identité, le permis et la licence de transport.
+3b. *Ma flotte* → *Ajouter un véhicule* : seules les catégories de vos activités sont proposées. Choisissez une dépanneuse : le formulaire demande la charge remorquable et propose treuil / plateau. Testez une plaque française au mauvais format (ex. `123 TU 4567` avec le pays France) → refusée. Envoyez ensuite les trois documents du véhicule.
 4. **Admin** (`admin@transigo.tn`) : *Transporteurs* → *Examiner* → ouvrez les documents → **Refuser** avec un motif.
 5. **Transporteur** : le motif s'affiche ; remplacez un document → le dossier repasse « en vérification ».
-6. **Admin** : **Valider le compte** → le transporteur accède à son tableau de bord.
+6. **Admin** : **Valider le compte** (impossible tant qu'aucun véhicule n'a ses trois documents) → le transporteur accède à son tableau de bord. *Documents* : validez ou refusez les documents de véhicule.
 7. Testez les limites : redemander un code avant 2 minutes, saisir 5 codes faux, *Mot de passe oublié*.
 8. Cliquez sur **English** en haut des écrans de connexion : l'interface passe en anglais.
 
@@ -165,6 +173,6 @@ transigo/
 
 ## Règles du projet
 
-- Toute modification de la base passe par un **nouveau** script Flyway. Ne jamais modifier un script déjà exécuté. (Le numéro V3 est réservé à l'étape flotte.)
+- Toute modification de la base passe par un **nouveau** script Flyway. Ne jamais modifier un script déjà exécuté. (Dernier script : V6, flotte par activité.)
 - Les contrôleurs renvoient des **DTO**, jamais les entités JPA.
 - Une branche par étape : `feature/inscription`, `feature/flotte`, `feature/annonces`…

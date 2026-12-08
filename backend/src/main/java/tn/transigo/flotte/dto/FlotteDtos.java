@@ -2,17 +2,20 @@ package tn.transigo.flotte.dto;
 
 import jakarta.validation.constraints.*;
 import tn.transigo.flotte.Conformite;
-import tn.transigo.flotte.TypeVehicule;
+import tn.transigo.flotte.Equipement;
 import tn.transigo.flotte.Vehicule;
 import tn.transigo.flotte.document.DocumentVehicule;
 import tn.transigo.flotte.document.StatutDocument;
 import tn.transigo.flotte.document.TypeDocument;
+import tn.transigo.referentiel.Activite;
+import tn.transigo.referentiel.ReferentielDtos.CategorieVehiculeDto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /** Objets échangés avec le frontend pour le module flotte. */
 public final class FlotteDtos {
@@ -20,34 +23,23 @@ public final class FlotteDtos {
     private FlotteDtos() {
     }
 
-    // ---------- Types de véhicule ----------
-
-    public record TypeVehiculeDto(Long id, String libelle, String description, boolean actif) {
-        public static TypeVehiculeDto from(TypeVehicule t) {
-            return new TypeVehiculeDto(t.getId(), t.getLibelle(), t.getDescription(), t.isActif());
-        }
-    }
-
-    public record TypeVehiculeRequest(
-            @NotBlank(message = "Le libellé est obligatoire")
-            @Size(max = 80, message = "Le libellé ne doit pas dépasser 80 caractères")
-            String libelle,
-
-            @Size(max = 255, message = "La description ne doit pas dépasser 255 caractères")
-            String description,
-
-            Boolean actif
-    ) {
-    }
-
     // ---------- Véhicules ----------
 
+    /**
+     * Les champs de capacité utiles dépendent de l'activité de la catégorie (contrôlés par le service) :
+     * marchandise -> capaciteTonnes ; déménagement -> volumeM3 ; remorquage -> capaciteTonnes (charge remorquable) ;
+     * bus -> nbPlaces.
+     */
     public record VehiculeRequest(
-            @NotNull(message = "Le type de véhicule est obligatoire")
-            Long typeVehiculeId,
+            @NotNull(message = "La catégorie de véhicule est obligatoire")
+            Long categorieId,
+
+            @NotBlank(message = "Le pays d'immatriculation est obligatoire")
+            @Size(min = 2, max = 2)
+            String pays,
 
             @NotBlank(message = "L'immatriculation est obligatoire")
-            @Size(min = 4, max = 20, message = "L'immatriculation doit contenir entre 4 et 20 caractères")
+            @Size(max = 20, message = "L'immatriculation ne doit pas dépasser 20 caractères")
             String immatriculation,
 
             @Size(max = 60) String marque,
@@ -57,14 +49,19 @@ public final class FlotteDtos {
             @Max(value = 2100, message = "Année invalide")
             Integer annee,
 
-            @NotNull(message = "La capacité est obligatoire")
             @DecimalMin(value = "0.1", message = "La capacité doit être supérieure à 0")
-            @DecimalMax(value = "100", message = "La capacité ne doit pas dépasser 100 tonnes")
+            @DecimalMax(value = "60", message = "La capacité ne doit pas dépasser 60 tonnes")
             BigDecimal capaciteTonnes,
 
-            @DecimalMin(value = "0.1", message = "Le volume doit être supérieur à 0")
+            @DecimalMin(value = "0.5", message = "Le volume doit être supérieur à 0")
             @DecimalMax(value = "200", message = "Le volume ne doit pas dépasser 200 m³")
-            BigDecimal volumeM3
+            BigDecimal volumeM3,
+
+            @Min(value = 4, message = "Un bus compte au moins 4 places")
+            @Max(value = 100, message = "Le nombre de places ne doit pas dépasser 100")
+            Integer nbPlaces,
+
+            Set<Equipement> equipements
     ) {
     }
 
@@ -73,13 +70,17 @@ public final class FlotteDtos {
 
     public record VehiculeDto(
             Long id,
+            CategorieVehiculeDto categorie,
+            Activite activite,
+            String pays,
             String immatriculation,
-            TypeVehiculeDto type,
             String marque,
             String modele,
             Integer annee,
             BigDecimal capaciteTonnes,
             BigDecimal volumeM3,
+            Integer nbPlaces,
+            Set<Equipement> equipements,
             boolean disponible,
             Conformite.EtatVehicule etatConformite,
             boolean utilisable,
@@ -92,8 +93,9 @@ public final class FlotteDtos {
                     .sorted(Comparator.comparing(DocumentVehicule::getType))
                     .map(d -> DocumentDto.from(d, aujourdhui))
                     .toList();
-            return new VehiculeDto(v.getId(), v.getImmatriculation(), TypeVehiculeDto.from(v.getType()),
-                    v.getMarque(), v.getModele(), v.getAnnee(), v.getCapaciteTonnes(), v.getVolumeM3(),
+            return new VehiculeDto(v.getId(), CategorieVehiculeDto.from(v.getCategorie()), v.getActivite(),
+                    v.getPaysCode(), v.getImmatriculation(), v.getMarque(), v.getModele(), v.getAnnee(),
+                    v.getCapaciteTonnes(), v.getVolumeM3(), v.getNbPlaces(), Set.copyOf(v.getEquipements()),
                     v.isDisponible(),
                     Conformite.etatVehicule(v.getDocuments(), aujourdhui),
                     Conformite.estUtilisable(v, aujourdhui),

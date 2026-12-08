@@ -14,12 +14,23 @@ import tn.transigo.flotte.dto.FlotteDtos.VehiculeDto;
 import tn.transigo.flotte.dto.FlotteDtos.VehiculeRequest;
 import tn.transigo.commun.stockage.StockageService;
 import tn.transigo.commun.stockage.StockageService.FichierStocke;
+import tn.transigo.commun.web.Immatriculation;
+import tn.transigo.referentiel.Activite;
+import tn.transigo.referentiel.CategorieVehicule;
+import tn.transigo.referentiel.CategorieVehiculeRepository;
+import tn.transigo.referentiel.Pays;
+import tn.transigo.referentiel.PaysRepository;
+import tn.transigo.transporteur.ProfilTransporteur;
+import tn.transigo.transporteur.ProfilTransporteurRepository;
 import tn.transigo.utilisateur.Utilisateur;
 import tn.transigo.utilisateur.UtilisateurRepository;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Gestion de la flotte par le transporteur connecté : il ne voit et ne modifie que ses propres véhicules. */
 @Service
@@ -29,22 +40,27 @@ public class VehiculeService {
     private final VehiculeRepository vehiculeRepository;
     private final DocumentVehiculeRepository documentRepository;
     private final UtilisateurRepository utilisateurRepository;
-    private final TypeVehiculeService typeVehiculeService;
+    private final CategorieVehiculeRepository categorieRepository;
+    private final PaysRepository paysRepository;
+    private final ProfilTransporteurRepository profilRepository;
     private final StockageService stockage;
 
     public VehiculeService(VehiculeRepository vehiculeRepository, DocumentVehiculeRepository documentRepository,
-                           UtilisateurRepository utilisateurRepository, TypeVehiculeService typeVehiculeService,
+                           UtilisateurRepository utilisateurRepository, CategorieVehiculeRepository categorieRepository,
+                           PaysRepository paysRepository, ProfilTransporteurRepository profilRepository,
                            StockageService stockage) {
         this.vehiculeRepository = vehiculeRepository;
         this.documentRepository = documentRepository;
         this.utilisateurRepository = utilisateurRepository;
-        this.typeVehiculeService = typeVehiculeService;
+        this.categorieRepository = categorieRepository;
+        this.paysRepository = paysRepository;
+        this.profilRepository = profilRepository;
         this.stockage = stockage;
     }
 
     @Transactional(readOnly = true)
     public List<VehiculeDto> lister(Long utilisateurId) {
-        return vehiculeRepository.findByTransporteurIdOrderByCreeLeDesc(transporteur(utilisateurId).getId())
+        return vehiculeRepository.findByTransporteurIdAndSupprimeLeIsNullOrderByCreeLeDesc(transporteur(utilisateurId).getId())
                 .stream().map(VehiculeDto::from).toList();
     }
 
@@ -54,23 +70,15 @@ public class VehiculeService {
     }
 
     public VehiculeDto creer(VehiculeRequest req, Long utilisateurId) {
-        String immatriculation = normaliser(req.immatriculation());
-        if (vehiculeRepository.existsByImmatriculation(immatriculation)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Un véhicule avec cette immatriculation existe déjà");
-        }
         Vehicule v = new Vehicule();
         v.setTransporteur(transporteur(utilisateurId));
-        remplir(v, req, immatriculation);
+        remplir(v, req, utilisateurId);
         return VehiculeDto.from(vehiculeRepository.save(v));
     }
 
     public VehiculeDto modifier(Long id, VehiculeRequest req, Long utilisateurId) {
         Vehicule v = possede(id, utilisateurId);
-        String immatriculation = normaliser(req.immatriculation());
-        if (vehiculeRepository.existsByImmatriculationAndIdNot(immatriculation, id)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Un véhicule avec cette immatriculation existe déjà");
-        }
-        remplir(v, req, immatriculation);
+        remplir(v, req, utilisateurId);
         return VehiculeDto.from(v);
     }
 
@@ -80,13 +88,15 @@ public class VehiculeService {
         return VehiculeDto.from(v);
     }
 
+    /**
+     * Suppression réversible : le véhicule disparaît de la flotte mais reste dans l'historique
+     * (et ses documents restent consultables par l'administrateur).
+     * À l'étape des offres : interdire la suppression d'un véhicule engagé dans une course en cours.
+     */
     public void supprimer(Long id, Long utilisateurId) {
-        // À l'étape 5 : interdire la suppression d'un véhicule lié à une réservation en cours
         Vehicule v = possede(id, utilisateurId);
-        List<String> fichiers = v.getDocuments().stream().map(DocumentVehicule::getCheminFichier).toList();
-        vehiculeRepository.delete(v);
-        vehiculeRepository.flush();
-        fichiers.forEach(stockage::supprimer);
+        v.setSupprimeLe(Instant.now());
+        v.setDisponible(false);
     }
 
     /** Ajoute un document ; s'il existe déjà un document du même type, il est remplacé. */
@@ -142,19 +152,54 @@ public class VehiculeService {
 
     // ---------- Méthodes internes ----------
 
-    private void remplir(Vehicule v, VehiculeRequest req, String immatriculation) {
-        v.setType(typeVehiculeService.typeActif(req.typeVehiculeId()));
+    /** Contrôle la demande selon l'activité de la catégorie, puis met à jour le véhicule. */
+    private void remplir(Vehicule v, VehiculeRequest req, Long utilisateurId) {
+        CategorieVehicule categorie = categorieRepository.findById(req.categorieId())
+                .filter(CategorieVehicule::isActif)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Catégorie de véhicule invalide"));
+        Activite activite = categorie.getActivite();
+
+        ProfilTransporteur profil = profilRepository.findWithDetailsByUtilisateurId(utilisateurId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil transporteur introuvable"));
+        if (!profil.getActivites().contains(activite)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ACTIVITE_NON_DECLAREE",
+                    "Ce véhicule correspond à une activité que vous n'avez pas déclarée dans votre profil");
+        }
+
+        Pays pays = paysRepository.findByCodeAndActifTrue(req.pays().toUpperCase())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "PAYS_INVALIDE", "Pays non pris en charge"));
+        String immatriculation = Immatriculation.normaliser(req.immatriculation(), pays.getCode());
+        boolean doublon = v.getId() == null
+                ? vehiculeRepository.existsByPaysCodeAndImmatriculationAndSupprimeLeIsNull(pays.getCode(), immatriculation)
+                : vehiculeRepository.existsByPaysCodeAndImmatriculationAndSupprimeLeIsNullAndIdNot(
+                        pays.getCode(), immatriculation, v.getId());
+        if (doublon) {
+            throw new ApiException(HttpStatus.CONFLICT, "IMMATRICULATION_UTILISEE",
+                    "Un véhicule avec cette immatriculation est déjà enregistré sur Transigo");
+        }
+
+        ReglesVehicule.verifierCapacite(activite, req.capaciteTonnes(), req.volumeM3(), req.nbPlaces());
+        Set<Equipement> equipements = req.equipements() == null || req.equipements().isEmpty()
+                ? EnumSet.noneOf(Equipement.class) : EnumSet.copyOf(req.equipements());
+        ReglesVehicule.verifierEquipements(activite, equipements);
+
+        v.setCategorie(categorie);
+        v.setPaysCode(pays.getCode());
         v.setImmatriculation(immatriculation);
         v.setMarque(vide(req.marque()));
         v.setModele(vide(req.modele()));
         v.setAnnee(req.annee());
-        v.setCapaciteTonnes(req.capaciteTonnes());
-        v.setVolumeM3(req.volumeM3());
+        // On ne garde que les capacités qui ont un sens pour l'activité
+        v.setCapaciteTonnes(activite == Activite.BUS ? null : req.capaciteTonnes());
+        v.setVolumeM3(activite == Activite.BUS || activite == Activite.REMORQUAGE ? null : req.volumeM3());
+        v.setNbPlaces(activite == Activite.BUS ? req.nbPlaces() : null);
+        v.getEquipements().clear();
+        v.getEquipements().addAll(equipements);
     }
 
     /** Renvoie 404 (et non 403) si le véhicule appartient à un autre transporteur : on ne révèle pas son existence. */
     private Vehicule possede(Long id, Long utilisateurId) {
-        return vehiculeRepository.findWithDetailsById(id)
+        return vehiculeRepository.findWithDetailsByIdAndSupprimeLeIsNull(id)
                 .filter(v -> v.getTransporteur().getId().equals(utilisateurId))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Véhicule introuvable"));
     }
@@ -162,11 +207,6 @@ public class VehiculeService {
     private Utilisateur transporteur(Long utilisateurId) {
         return utilisateurRepository.findById(utilisateurId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilisateur introuvable"));
-    }
-
-    /** "123 tu 4567" et "123  TU 4567" deviennent "123 TU 4567". */
-    static String normaliser(String immatriculation) {
-        return immatriculation.trim().replaceAll("\\s+", " ").toUpperCase();
     }
 
     private static String vide(String s) {
