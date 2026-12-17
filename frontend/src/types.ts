@@ -229,3 +229,98 @@ export const documentsRequis: { type: TypeDocument; expiration: boolean }[] = [
   { type: "ASSURANCE", expiration: true },
   { type: "CONTROLE_TECHNIQUE", expiration: true },
 ];
+
+// ---------- Annonces (demandes de transport) ----------
+
+export type StatutAnnonce =
+  | "BROUILLON" | "PUBLIEE" | "OFFRES_RECUES" | "CONFIRMEE" | "EN_COURS" | "LIVREE" | "CLOTUREE" | "ANNULEE" | "EXPIREE";
+export type OngletAnnonces = "OUVERTES" | "CONFIRMEES" | "TERMINEES" | "ARCHIVEES";
+
+/** Listes fermées des formulaires (mêmes valeurs que tn.transigo.annonce.Listes). Libellés : annonces.listes.* */
+export const LISTES = {
+  nature: ["COLIS_PALETTES", "ALIMENTAIRE", "MATERIAUX_CONSTRUCTION", "PRODUITS_CHIMIQUES", "PIECES_RECHANGE",
+    "MARCHANDISE_GENERALE", "REFRIGEREE", "DANGEREUSE_ADR", "GRANDE_VALEUR", "VRAC_SOLIDE", "VRAC_LIQUIDE"],
+  conditionnement: ["PALETTES", "CARTONS", "SACS", "FUTS_BIDONS", "VRAC", "PIECES_UNITAIRES", "AUTRE"],
+  optionMarchandise: ["HAYON", "QUAI_CHARGEMENT", "CHARIOT_ELEVATEUR", "PALETTISE", "FRAGILE", "ADR", "TEMPERATURE_DIRIGEE"],
+  biens: ["QUELQUES_MEUBLES", "STUDIO", "DEUX_PIECES", "TROIS_PIECES", "QUATRE_PIECES_PLUS", "MAISON", "BUREAU"],
+  optionDemenagement: ["PORTEURS", "MONTE_MEUBLE", "DEMONTAGE_REMONTAGE", "CARTONS_EMBALLAGE", "OBJETS_LOURDS_FRAGILES"],
+  serviceRemorquage: ["REMORQUAGE", "DEPANNAGE_SUR_PLACE", "TRANSPORT_VEHICULE"],
+  vehiculeRemorque: ["VOITURE", "SUV_4X4", "UTILITAIRE", "MOTO", "CAMPING_CAR", "POIDS_LOURD"],
+  contrainte: ["PLATEAU_INTEGRAL", "ROUES_BLOQUEES_SANS_CLE", "SOUS_SOL", "ACCIDENTE"],
+  voyage: ["TRANSFERT", "EXCURSION", "EVENEMENT", "VOYAGE_ORGANISE", "PERSONNEL_ENTREPRISE", "AUTRE"],
+  optionBus: ["ATTENTE_SUR_PLACE", "BAGAGES_VOLUMINEUX", "CLIMATISATION", "CHAUFFAGE", "WIFI_MULTIMEDIA", "ACCES_PMR", "SORTIE_SCOLAIRE"],
+} as const;
+export type Liste = keyof typeof LISTES;
+export type ValeurListe<L extends Liste> = (typeof LISTES)[L][number];
+
+export interface DetailsMarchandise {
+  nature: ValeurListe<"nature">;
+  conditionnement: ValeurListe<"conditionnement">;
+  poidsKg: number;
+  volumeM3: number | null;
+  quantite: number | null;
+  options: ValeurListe<"optionMarchandise">[];
+}
+export interface DetailsDemenagement {
+  biens: ValeurListe<"biens">;
+  etageDepart: number;
+  ascenseurDepart: boolean;
+  etageArrivee: number;
+  ascenseurArrivee: boolean;
+  volumeM3: number | null;
+  options: ValeurListe<"optionDemenagement">[];
+}
+export interface DetailsRemorquage {
+  service: ValeurListe<"serviceRemorquage">;
+  vehicule: ValeurListe<"vehiculeRemorque">;
+  contraintes: ValeurListe<"contrainte">[];
+  passagers: number | null;
+}
+export interface DetailsBus {
+  nbPlaces: number;
+  nbBus: number;
+  voyage: ValeurListe<"voyage">;
+  allerRetour: boolean;
+  options: ValeurListe<"optionBus">[];
+}
+export interface DetailsAnnonce {
+  marchandise: DetailsMarchandise | null;
+  demenagement: DetailsDemenagement | null;
+  remorquage: DetailsRemorquage | null;
+  bus: DetailsBus | null;
+}
+
+export interface Lieu {
+  adresse: string;
+  pays: string;
+  lat: number;
+  lng: number;
+}
+
+export interface Annonce {
+  id: number;
+  activite: Activite;
+  statut: StatutAnnonce;
+  date: string;
+  heure: string | null;
+  dateRetour: string | null;
+  heureRetour: string | null;
+  depart: Lieu;
+  arrivee: Lieu;
+  distanceKm: number;
+  dureeMin: number | null;
+  distanceEstimee: boolean;
+  categorie: CategorieVehicule | null;
+  details: DetailsAnnonce;
+  commentaire: string | null;
+  /** Prénom et initiale du client (vue transporteur uniquement). */
+  client: string | null;
+  creeLe: string;
+  publieeLe: string | null;
+}
+
+export interface FilInfo {
+  compteActif: boolean;
+  vehiculeUtilisable: boolean;
+  activites: Activite[];
+}

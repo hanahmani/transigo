@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -11,12 +12,18 @@ function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
       { to: "/admin", libelle: "Transporteurs" },
       { to: "/admin/documents", libelle: "Documents" },
     ];
-  if (u.role === "CLIENT") return [{ to: "/client", libelle: t("app.tableauDeBord") }];
+  if (u.role === "CLIENT")
+    return [
+      { to: "/client", libelle: t("app.tableauDeBord") },
+      { to: "/client/annonces", libelle: t("annonces.mes.titre") },
+    ];
   const flotte = [
     { to: "/transporteur/vehicules", libelle: t("app.maFlotte") },
     { to: "/transporteur/dossier", libelle: t("app.monDossier") },
   ];
-  return u.statut === "ACTIF" ? [{ to: "/transporteur", libelle: t("app.tableauDeBord") }, ...flotte] : flotte.reverse();
+  return u.statut === "ACTIF"
+    ? [{ to: "/transporteur", libelle: t("app.tableauDeBord") }, { to: "/transporteur/demandes", libelle: t("annonces.fil.titre") }, ...flotte]
+    : flotte.reverse();
 }
 
 /** En-tête commun aux espaces connectés. */
@@ -45,7 +52,7 @@ export function AppLayout() {
             </div>
             <nav className="hidden gap-1 md:flex">
               {liens.map((m) => (
-                <NavLink key={m.to} to={m.to} end
+                <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
                          className={({ isActive }) => `rounded-lg px-3 py-1.5 text-sm transition ${
                            isActive ? "bg-white/15 font-semibold" : "text-navy-100 hover:bg-white/10"
                          }`}>
@@ -73,7 +80,7 @@ export function AppLayout() {
         {/* Menu mobile */}
         <nav className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
           {liens.map((m) => (
-            <NavLink key={m.to} to={m.to} end
+            <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
                      className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${
                        isActive ? "bg-white/15" : "text-navy-100"
                      }`}>
@@ -83,7 +90,9 @@ export function AppLayout() {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <Outlet />
+        <Suspense fallback={<p className="text-slate-500">{t("app.chargement")}</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

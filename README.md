@@ -14,7 +14,7 @@
 | 1 | Socle | Authentification JWT + refresh token, rôles | ✅ |
 | 2 | Inscription | Client en 4 étapes, transporteur en 5 étapes, code SMS, dossier transporteur, validation admin, FR/EN | ✅ |
 | 3 | **Flotte** | Véhicules par activité (catégorie, capacité, équipements), plaque contrôlée par pays, certificat d'immatriculation / assurance / contrôle technique, alertes d'expiration, un véhicule complet exigé pour valider le compte | ✅ |
-| 4 | Annonces | Modèle commun + 4 formulaires (fret, déménagement, remorquage, bus), carte, distance | À venir |
+| 4 | **Annonces** | Modèle commun + 4 formulaires (fret, déménagement, remorquage, bus), carte OpenStreetMap, distance et durée, fil des transporteurs filtré par flotte et zones, expiration automatique | ✅ |
 | 5 | Offres et confirmation | Offres des transporteurs, comparaison, confirmation en un clic, commission paramétrable | À venir |
 | 6 | Suivi et avis | Statuts de la course, livraison, notation du transporteur | À venir |
 | 7 | Notifications | In-app, push (PWA) et SMS | À venir |
@@ -118,6 +118,12 @@ docker compose logs -f backend     # pour lire les codes SMS en développement
 | GET | `/api/documents/{id}/fichier` | Propriétaire ou ADMIN |
 | GET | `/api/admin/documents/en-attente` | ADMIN |
 | PUT | `/api/admin/documents/{id}/valider` · `/refuser` | ADMIN |
+| POST | `/api/client/annonces` | CLIENT (compte actif) |
+| GET | `/api/client/annonces?onglet=OUVERTES\|CONFIRMEES\|TERMINEES\|ARCHIVEES&page=…` | CLIENT |
+| GET | `/api/client/annonces/{id}` | CLIENT (propriétaire) |
+| PATCH | `/api/client/annonces/{id}/annuler` | CLIENT (propriétaire) |
+| GET | `/api/transporteur/annonces?activite=…&dateMax=…&distanceMax=…&page=…` | TRANSPORTEUR (compte validé) |
+| GET | `/api/transporteur/annonces/info` · `/{id}` | TRANSPORTEUR (compte validé) |
 
 ## Statuts d'un compte
 
@@ -148,6 +154,14 @@ Une inscription jamais vérifiée est supprimée après 24 h. Les routes métier
 6. **Admin** : **Valider le compte** (impossible tant qu'aucun véhicule n'a ses trois documents) → le transporteur accède à son tableau de bord. *Documents* : validez ou refusez les documents de véhicule.
 7. Testez les limites : redemander un code avant 2 minutes, saisir 5 codes faux, *Mot de passe oublié*.
 8. Cliquez sur **English** en haut des écrans de connexion : l'interface passe en anglais.
+9. **Client** : *Mes annonces* → *Nouvelle demande* → *Fret et marchandises*. Tapez « Sfax » puis « Tunis » et choisissez dans les suggestions (ou cliquez sur la carte) : l'itinéraire, la distance et la durée s'affichent. *Demain*, palettes, 2 t → **Publier**.
+10. Essayez aussi *Remorquage* → *Dépannage sur place* (un seul lieu, bouton « Ma position ») et *Location de bus* en aller-retour (heure obligatoire, retour après le départ).
+11. **Transporteur validé** (avec un véhicule de marchandise de 7 t ou plus, documents validés, Tunisie dans ses zones) : *Demandes* → l'annonce apparaît ; une annonce de 10 t n'apparaît pas pour un camion de 7 t.
+12. **Client** : annulez l'annonce → elle passe dans l'onglet *Annulées et expirées* et disparaît du fil du transporteur.
+
+### Cartographie
+
+Carte, recherche d'adresse et itinéraire utilisent les services publics d'OpenStreetMap (tuiles, Nominatim, OSRM), sans clé d'API. Ils conviennent au développement ; en production, utilisez vos propres instances ou un fournisseur payant via `VITE_GEOCODEUR_URL` et `VITE_ITINERAIRE_URL` (fichier `frontend/.env`). Si l'itinéraire n'est pas calculable, le serveur enregistre une distance estimée (vol d'oiseau + 30 %).
 
 ## Structure
 
@@ -173,6 +187,6 @@ transigo/
 
 ## Règles du projet
 
-- Toute modification de la base passe par un **nouveau** script Flyway. Ne jamais modifier un script déjà exécuté. (Dernier script : V6, flotte par activité.)
+- Toute modification de la base passe par un **nouveau** script Flyway. Ne jamais modifier un script déjà exécuté. (Dernier script : V7, annonces.)
 - Les contrôleurs renvoient des **DTO**, jamais les entités JPA.
 - Une branche par étape : `feature/inscription`, `feature/flotte`, `feature/annonces`…

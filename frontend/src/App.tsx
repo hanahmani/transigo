@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute, RedirectionAccueil } from "./auth/ProtectedRoute";
@@ -7,6 +8,13 @@ import InscriptionClient from "./pages/auth/InscriptionClient";
 import InscriptionTransporteur from "./pages/auth/InscriptionTransporteur";
 import MotDePasseOublie from "./pages/auth/MotDePasseOublie";
 import ClientDashboard from "./pages/ClientDashboard";
+import MesAnnonces from "./pages/client/MesAnnonces";
+import Demandes from "./pages/transporteur/Demandes";
+
+// Pages avec carte : chargées à la demande (Leaflet n'alourdit pas le reste de l'application)
+const NouvelleAnnonce = lazy(() => import("./pages/client/NouvelleAnnonce"));
+const AnnonceDetail = lazy(() => import("./pages/client/AnnonceDetail"));
+const DemandeDetail = lazy(() => import("./pages/transporteur/DemandeDetail"));
 import TransporteurDashboard from "./pages/TransporteurDashboard";
 import MonDossier from "./pages/transporteur/MonDossier";
 import MesVehicules from "./pages/transporteur/MesVehicules";
@@ -36,6 +44,9 @@ export default function App() {
           <Route element={<ProtectedRoute roles={["CLIENT"]} actif />}>
             <Route element={<AppLayout />}>
               <Route path="/client" element={<ClientDashboard />} />
+              <Route path="/client/annonces" element={<MesAnnonces />} />
+              <Route path="/client/annonces/nouvelle" element={<NouvelleAnnonce />} />
+              <Route path="/client/annonces/:id" element={<AnnonceDetail />} />
             </Route>
           </Route>
 
@@ -52,6 +63,8 @@ export default function App() {
           <Route element={<ProtectedRoute roles={["TRANSPORTEUR"]} actif />}>
             <Route element={<AppLayout />}>
               <Route path="/transporteur" element={<TransporteurDashboard />} />
+              <Route path="/transporteur/demandes" element={<Demandes />} />
+              <Route path="/transporteur/demandes/:id" element={<DemandeDetail />} />
             </Route>
           </Route>
 

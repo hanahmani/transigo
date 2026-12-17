@@ -1,7 +1,8 @@
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+# npm peut planter (« Exit handler never called ») tout en sortant avec 0 : on vérifie l'installation.
+RUN npm ci --no-audit --no-fund && test -x node_modules/.bin/tsc
 COPY . .
 ARG VITE_API_URL=http://localhost:8080/api
 ENV VITE_API_URL=$VITE_API_URL

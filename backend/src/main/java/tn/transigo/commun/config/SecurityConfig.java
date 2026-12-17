@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(ROUTES_PUBLIQUES).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/transporteur/**").hasRole("TRANSPORTEUR")
+                        .requestMatchers("/api/client/**").hasRole("CLIENT")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> ecrireErreur(res, HttpStatus.UNAUTHORIZED, "Authentification requise"))
