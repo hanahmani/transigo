@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LoaderCircle, Route } from "lucide-react";
 import { annoncesApi, type AnnonceData } from "../../api/annonces";
+import { garderAnnonce } from "../../api/annonceEnAttente";
+import { useAuth } from "../../auth/AuthContext";
 import { adresseDuPoint, calculerItineraire, type Adresse, type Itineraire } from "../../api/carte";
 import { messageErreur } from "../../api/client";
 import { useLibelle, useReferentiel } from "../../api/referentiel";
@@ -31,15 +33,17 @@ const CRENEAUX = ["06:00", "08:00", "10:00", "14:00", "18:00"];
 
 const nombre = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
 
+/** Formulaire de demande. En accès public, un visiteur le remplit puis crée son compte : la demande est publiée ensuite. */
 export default function NouvelleAnnonce() {
   const { t, i18n } = useTranslation();
+  const { utilisateur } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { pays, categories } = useReferentiel();
   const { libelle } = useLibelle();
 
   const activite = (ACTIVITES as string[]).includes(params.get("service") ?? "") ? (params.get("service") as Activite) : null;
-  const choisirService = (a: Activite | null) => setParams(a ? { service: a } : {});
+  const choisirService = (a: Activite | null) => { setCategorieIds([]); setParams(a ? { service: a } : {}); };
 
   // ---------- Champs communs ----------
   const [depart, setDepart] = useState<Adresse | null>(null);
@@ -48,7 +52,7 @@ export default function NouvelleAnnonce() {
   const [calcul, setCalcul] = useState(false);
   const [date, setDate] = useState(dansNJours(1));
   const [heure, setHeure] = useState("");
-  const [categorieId, setCategorieId] = useState<number | null>(null);
+  const [categorieIds, setCategorieIds] = useState<string[]>([]);
   const [commentaire, setCommentaire] = useState("");
 
   // ---------- Fret ----------
@@ -67,6 +71,7 @@ export default function NouvelleAnnonce() {
   const [etageArrivee, setEtageArrivee] = useState("0");
   const [ascenseurArrivee, setAscenseurArrivee] = useState(false);
   const [optionsDem, setOptionsDem] = useState<ValeurListe<"optionDemenagement">[]>([]);
+  const [contenu, setContenu] = useState<ValeurListe<"contenu">[]>([]);
 
   // ---------- Remorquage ----------
   const [serviceRem, setServiceRem] = useState<ValeurListe<"serviceRemorquage">>("REMORQUAGE");
@@ -145,7 +150,7 @@ export default function NouvelleAnnonce() {
         return {
           demenagement: {
             biens, etageDepart: Number(etageDepart) || 0, ascenseurDepart,
-            etageArrivee: Number(etageArrivee) || 0, ascenseurArrivee, volumeM3: nombre(volume), options: optionsDem,
+            etageArrivee: Number(etageArrivee) || 0, ascenseurArrivee, volumeM3: nombre(volume), contenu, options: optionsDem,
           },
         };
       case "REMORQUAGE":
@@ -168,9 +173,8 @@ export default function NouvelleAnnonce() {
     if (!surPlace && !arrivee) return setErreur(t("annonces.erreurs.arrivee"));
     const d = details();
     if (typeof d === "string") return setErreur(d);
-    setEnvoi(true);
-    try {
-      const annonce = await annoncesApi.publier({
+    if (utilisateur && utilisateur.role !== "CLIENT") return setErreur(t("annonces.nouvelle.reserveClients"));
+    const data: AnnonceData = {
         activite: activite!,
         date,
         heure: heure || null,
@@ -179,12 +183,21 @@ export default function NouvelleAnnonce() {
         depart: { adresse: [depart.libelle, depart.detail].filter(Boolean).join(", "), pays: depart.pays, lat: depart.lat, lng: depart.lng },
         arrivee: surPlace || !arrivee ? null
           : { adresse: [arrivee.libelle, arrivee.detail].filter(Boolean).join(", "), pays: arrivee.pays, lat: arrivee.lat, lng: arrivee.lng },
-        categorieId,
+        categorieIds: categorieIds.map(Number),
         distanceKm: itineraire?.distanceKm ?? null,
         dureeMin: itineraire?.dureeMin ?? null,
         commentaire,
         ...d,
-      });
+    };
+    // Visiteur : la demande attend la création du compte, puis part automatiquement
+    if (!utilisateur) {
+      garderAnnonce(data);
+      navigate("/inscription/client?suite=annonce");
+      return;
+    }
+    setEnvoi(true);
+    try {
+      const annonce = await annoncesApi.publier(data);
       navigate(`/client/annonces/${annonce.id}`, { state: { publiee: true } });
     } catch (err) {
       setErreur(messageErreur(err));
@@ -233,7 +246,7 @@ export default function NouvelleAnnonce() {
           )}
         </div>
         <CarteTrajet depart={depart} arrivee={surPlace ? null : arrivee} trace={itineraire?.trace} onClic={clicCarte}
-                     className="h-56 sm:h-72" />
+                     recherche={false} className="h-64 sm:h-80" />
         {!surPlace && depart && arrivee && (
           <p className="flex items-center gap-2 text-sm text-slate-600" aria-live="polite">
             {calcul
@@ -327,6 +340,9 @@ export default function NouvelleAnnonce() {
                 <input inputMode="decimal" className={inputClass} value={volume} placeholder="20" onChange={(e) => setVolume(e.target.value)} />
               </Champ>
             </div>
+            <Etiquette texte={t("annonces.form.contenu")}>
+              <ChoixMultiple valeurs={LISTES.contenu} valeur={contenu} onChange={setContenu} libelle={liste("contenu")} />
+            </Etiquette>
             {choixVehicule(true)}
             <Etiquette texte={t("annonces.form.options")}>
               <ChoixMultiple valeurs={LISTES.optionDemenagement} valeur={optionsDem} onChange={setOptionsDem} libelle={liste("optionDemenagement")} />
@@ -395,24 +411,24 @@ export default function NouvelleAnnonce() {
 
       <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         <div className="flex items-center justify-between gap-3">
-          <Link to="/client/annonces" className="text-sm text-slate-500 hover:underline">{t("annonces.nouvelle.annuler")}</Link>
+          <Link to={utilisateur ? "/client/annonces" : "/"} className="text-sm text-slate-500 hover:underline">{t("annonces.nouvelle.annuler")}</Link>
           <button type="submit" disabled={envoi} className={`${bouton} min-w-40`}>
-            {envoi ? t("annonces.nouvelle.publication") : t("annonces.nouvelle.publier")}
+            {envoi ? t("annonces.nouvelle.publication") : t(utilisateur ? "annonces.nouvelle.publier" : "annonces.nouvelle.continuer")}
           </button>
         </div>
       </div>
     </form>
   );
 
+  /** Types de véhicule souhaités : seuls les transporteurs qui en ont un seront prévenus (aucun choix = tous). */
   function choixVehicule(recommande?: boolean) {
     if (categoriesService.length === 0) return null;
     return (
-      <Champ label={t(recommande ? "annonces.form.vehiculeRecommande" : "annonces.form.vehiculeSouhaite")}>
-        <select className={inputClass} value={categorieId ?? ""} onChange={(e) => setCategorieId(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">{t("annonces.form.indifferent")}</option>
-          {categoriesService.map((c) => <option key={c.id} value={c.id}>{libelle(c)}</option>)}
-        </select>
-      </Champ>
+      <Etiquette texte={t(recommande ? "annonces.form.vehiculeRecommande" : "annonces.form.vehiculeSouhaite")}>
+        <p className="-mt-1 mb-2 text-xs text-slate-500">{t("annonces.form.vehiculeAide")}</p>
+        <ChoixMultiple valeurs={categoriesService.map((c) => String(c.id))} valeur={categorieIds} onChange={setCategorieIds}
+                       libelle={(id) => libelle(categoriesService.find((c) => String(c.id) === id)!)} />
+      </Etiquette>
     );
   }
 

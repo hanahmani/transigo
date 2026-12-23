@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Cloche } from "./Notifications";
 import { useAuth } from "../auth/AuthContext";
 import { libelleRole, type Utilisateur } from "../types";
 
@@ -11,6 +12,9 @@ function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
     return [
       { to: "/admin", libelle: "Transporteurs" },
       { to: "/admin/documents", libelle: "Documents" },
+      { to: "/admin/annonces", libelle: "Annonces" },
+      { to: "/admin/soldes", libelle: "Soldes" },
+      { to: "/admin/support", libelle: "Support" },
     ];
   if (u.role === "CLIENT")
     return [
@@ -22,7 +26,13 @@ function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
     { to: "/transporteur/dossier", libelle: t("app.monDossier") },
   ];
   return u.statut === "ACTIF"
-    ? [{ to: "/transporteur", libelle: t("app.tableauDeBord") }, { to: "/transporteur/demandes", libelle: t("annonces.fil.titre") }, ...flotte]
+    ? [
+        { to: "/transporteur", libelle: t("app.tableauDeBord") },
+        { to: "/transporteur/demandes", libelle: t("annonces.fil.titre") },
+        { to: "/transporteur/offres", libelle: t("offres.mes.titre") },
+        { to: "/transporteur/portefeuille", libelle: t("portefeuille.titre") },
+        ...flotte,
+      ]
     : flotte.reverse();
 }
 
@@ -66,6 +76,7 @@ export function AppLayout() {
               <div className="font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
               <div className="text-navy-100">{utilisateur && libelleRole[utilisateur.role]}</div>
             </div>
+            <Cloche />
             <button onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
                     className="rounded-lg px-2 py-1.5 text-sm font-semibold text-navy-100 transition hover:bg-white/10"
                     lang={i18n.language === "en" ? "fr" : "en"}>
@@ -94,6 +105,12 @@ export function AppLayout() {
           <Outlet />
         </Suspense>
       </main>
+      <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-xs text-slate-400 sm:px-6">
+        <Link to="/contact" className="hover:text-navy-700">{t("public.nav.contact")}</Link>
+        <Link to="/conditions" className="hover:text-navy-700">{t("public.pied.conditions")}</Link>
+        <Link to="/confidentialite" className="hover:text-navy-700">{t("public.pied.confidentialite")}</Link>
+        <Link to="/suppression-compte" className="hover:text-navy-700">{t("public.pied.suppression")}</Link>
+      </footer>
     </div>
   );
 }

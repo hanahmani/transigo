@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Bell } from "lucide-react";
+import { notificationsApi } from "../api/notifications";
+import { formatPrix } from "./annonce/affichage";
+import type { Notification } from "../types";
+
+/** Texte d'une notification, construit dans la langue de l'utilisateur à partir de son type et de ses données. */
+export function texteNotification(n: Notification, t: TFunction, langue: string): string {
+  const d = n.donnees;
+  return t(`notifications.types.${n.type}`, {
+    ...d,
+    service: d.activite ? t(`annonces.services.${d.activite}`) : "",
+    document: d.document ? t(`flotte.documents.${d.document}`) : "",
+    prix: d.prix && d.devise ? formatPrix(Number(d.prix), d.devise, langue) : "",
+    montant: d.montant && d.devise ? formatPrix(Number(d.montant), d.devise, langue) : "",
+    solde: d.solde && d.devise ? formatPrix(Number(d.solde), d.devise, langue) : "",
+    defaultValue: "",
+  });
+}
+
+export function quand(iso: string, langue: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  const rtf = new Intl.RelativeTimeFormat(langue, { numeric: "auto" });
+  if (minutes < 60) return rtf.format(-minutes, "minute");
+  if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), "hour");
+  return rtf.format(-Math.round(minutes / 1440), "day");
+}
+
+/** Cloche de l'en-tête : nombre de notifications non lues (mis à jour chaque minute) et dernières notifications. */
+export function Cloche() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [nonLues, setNonLues] = useState(0);
+  const [ouvert, setOuvert] = useState(false);
+  const [liste, setListe] = useState<Notification[] | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const compter = useCallback(() => {
+    notificationsApi.nonLues().then(setNonLues).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    compter();
+    const minuteur = setInterval(compter, 60_000);
+    return () => clearInterval(minuteur);
+  }, [compter, location.pathname]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    notificationsApi.lister().then((r) => { setListe(r.notifications.slice(0, 8)); setNonLues(r.nonLues); }).catch(() => setListe([]));
+    const fermer = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOuvert(false); };
+    document.addEventListener("mousedown", fermer);
+    return () => document.removeEventListener("mousedown", fermer);
+  }, [ouvert]);
+
+  async function ouvrir(n: Notification) {
+    setOuvert(false);
+    if (!n.lue) {
+      await notificationsApi.marquerLue(n.id).catch(() => undefined);
+      compter();
+    }
+    if (n.lien) navigate(n.lien);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}
+              aria-label={t("notifications.titre") + (nonLues ? ` (${nonLues})` : "")}
+              className="relative rounded-lg p-2 text-navy-100 transition hover:bg-white/10 hover:text-white">
+        <Bell size={20} />
+        {nonLues > 0 && (
+          <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">
+            {nonLues > 9 ? "9+" : nonLues}
+          </span>
+        )}
+      </button>
+      {ouvert && (
+        <div className="fixed inset-x-2 top-16 z-[2000] overflow-hidden rounded-xl bg-white text-slate-700 shadow-xl ring-1 ring-black/10 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-80">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <p className="font-semibold text-navy-900">{t("notifications.titre")}</p>
+            {nonLues > 0 && (
+              <button className="text-xs text-navy-700 hover:underline"
+                      onClick={async () => { await notificationsApi.toutMarquerLu(); setNonLues(0); setListe((l) => l?.map((n) => ({ ...n, lue: true })) ?? null); }}>
+                {t("notifications.toutLu")}
+              </button>
+            )}
+          </div>
+          <ul className="max-h-96 overflow-y-auto">
+            {liste === null && <li className="px-4 py-6 text-center text-sm text-slate-400">{t("app.chargement")}</li>}
+            {liste?.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-400">{t("notifications.aucune")}</li>}
+            {liste?.map((n) => (
+              <li key={n.id}>
+                <button onClick={() => ouvrir(n)} className={`flex w-full gap-3 px-4 py-3 text-start text-sm transition hover:bg-slate-50 ${n.lue ? "" : "bg-brand-50/40"}`}>
+                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.lue ? "bg-transparent" : "bg-brand-500"}`} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-navy-900">{texteNotification(n, t, i18n.language)}</span>
+                    <span className="block text-xs text-slate-400">{quand(n.creeLe, i18n.language)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Link to="/notifications" onClick={() => setOuvert(false)}
+                className="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-navy-700 hover:bg-slate-50">
+            {t("notifications.toutes")}
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

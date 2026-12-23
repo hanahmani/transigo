@@ -81,4 +81,23 @@ public class AnnonceController {
     public AnnonceDto detailTransporteur(@PathVariable Long id, @AuthenticationPrincipal UserDetails user) {
         return service.detailTransporteur(id, Courant.id(user));
     }
+
+    // ---------- Administration (modération) ----------
+
+    public record RetraitRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500) String motif) {
+    }
+
+    @GetMapping("/api/admin/annonces")
+    @PreAuthorize("hasRole('ADMIN')")
+    public PageDto<AnnonceDto> rechercher(@RequestParam(required = false) StatutAnnonce statut,
+                                          @RequestParam(required = false) Activite activite,
+                                          @RequestParam(defaultValue = "0") int page) {
+        return service.rechercher(statut, activite, page);
+    }
+
+    @PatchMapping("/api/admin/annonces/{id}/retirer")
+    @PreAuthorize("hasRole('ADMIN')")
+    public AnnonceDto retirer(@PathVariable Long id, @Valid @RequestBody RetraitRequest req) {
+        return service.retirer(id, req.motif());
+    }
 }

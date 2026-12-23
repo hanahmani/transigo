@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { annoncesApi } from "../api/annonces";
+import { annonceEnAttente, oublierAnnonce } from "../api/annonceEnAttente";
+import { messageErreur } from "../api/client";
+import { MessageErreur } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import { CarteIndicateur } from "../components/AppLayout";
 import { CarteAnnonce } from "../components/annonce/affichage";
@@ -15,6 +18,18 @@ export default function ClientDashboard() {
   const { utilisateur } = useAuth();
   const [ouvertes, setOuvertes] = useState<Page<Annonce> | null>(null);
   const [confirmees, setConfirmees] = useState<number | undefined>(undefined);
+  const [erreurAttente, setErreurAttente] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  // Demande préparée avant la création du compte : elle est publiée maintenant
+  useEffect(() => {
+    const enAttente = annonceEnAttente();
+    if (!enAttente) return;
+    oublierAnnonce();
+    annoncesApi.publier(enAttente)
+      .then((a) => navigate(`/client/annonces/${a.id}`, { state: { publiee: true } }))
+      .catch((err) => setErreurAttente(messageErreur(err)));
+  }, [navigate]);
 
   useEffect(() => {
     annoncesApi.mesAnnonces("OUVERTES").then(setOuvertes).catch(() => setOuvertes(null));
@@ -33,6 +48,7 @@ export default function ClientDashboard() {
         </Link>
       </div>
 
+      {erreurAttente && <div className="mb-4"><MessageErreur>{t("annonces.nouvelle.erreurAttente", { erreur: erreurAttente })}</MessageErreur></div>}
       <h2 className="mb-3 font-semibold text-navy-900">{t("annonces.nouvelle.question")}</h2>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {ACTIVITES.map((a) => {

@@ -10,7 +10,8 @@ public enum StatutCompte {
     EN_ATTENTE_VALIDATION(true),   // le transporteur se connecte pour compléter son dossier
     ACTIF(true),
     REFUSE(true),                  // le transporteur voit le motif et peut corriger son dossier
-    SUSPENDU(false);
+    SUSPENDU(false),
+    SUPPRIME(false);               // supprimé à la demande de l'utilisateur (données anonymisées)
 
     private final boolean connexionAutorisee;
 

@@ -25,7 +25,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String[] ROUTES_PUBLIQUES = {
-            "/api/auth/**", "/api/referentiel/**",
+            "/api/auth/**", "/api/referentiel/**", "/api/public/**",
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
     };
 

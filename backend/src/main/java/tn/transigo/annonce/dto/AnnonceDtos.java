@@ -41,7 +41,8 @@ public final class AnnonceDtos {
             LocalTime heureRetour,
             @NotNull @Valid LieuRequest depart,
             @Valid LieuRequest arrivee,
-            Long categorieId,
+            /** Types de véhicule souhaités (vide = tous) : seuls les transporteurs équipés sont prévenus. */
+            @Size(max = 10) java.util.List<Long> categorieIds,
             @DecimalMin("0") @DecimalMax("20000") BigDecimal distanceKm,
             @Min(0) @Max(20_000) Integer dureeMin,
             @Size(max = 1000) String commentaire,
@@ -61,8 +62,9 @@ public final class AnnonceDtos {
     }
 
     /**
-     * Annonce vue par son client, ou par un transporteur. Pour un transporteur, `client` ne contient que
-     * le prénom et l'initiale du nom : le téléphone n'est communiqué qu'après la confirmation d'une offre.
+     * Annonce vue par son client, par un transporteur ou par l'administrateur.
+     * Pour un transporteur, `client` ne contient que le prénom et l'initiale du nom ; le téléphone n'apparaît
+     * dans `contact` qu'une fois son offre acceptée. Pour le client, `contact` est le transporteur retenu.
      */
     public record AnnonceDto(
             Long id,
@@ -77,29 +79,52 @@ public final class AnnonceDtos {
             BigDecimal distanceKm,
             Integer dureeMin,
             boolean distanceEstimee,
-            CategorieVehiculeDto categorie,
+            java.util.List<CategorieVehiculeDto> categories,
             DetailsAnnonce details,
             String commentaire,
             String client,
             Instant creeLe,
-            Instant publieeLe
+            Instant publieeLe,
+            String motifModeration,
+            /** Client : nombre d'offres en attente. */
+            Long nbOffres,
+            /** Transporteur : statut de sa propre offre sur cette annonce. */
+            tn.transigo.offre.StatutOffre monOffre,
+            tn.transigo.offre.dto.OffreDtos.ContactDto contact
     ) {
         public static AnnonceDto pourClient(Annonce a) {
-            return from(a, null);
+            return pourClient(a, null, null);
+        }
+
+        public static AnnonceDto pourClient(Annonce a, Long nbOffres, tn.transigo.offre.dto.OffreDtos.ContactDto contact) {
+            return from(a, null, nbOffres, null, contact);
         }
 
         public static AnnonceDto pourTransporteur(Annonce a) {
-            String nom = a.getClient().getNom();
-            String initiale = nom == null || nom.isBlank() ? "" : " " + nom.trim().charAt(0) + ".";
-            return from(a, a.getClient().getPrenom() + initiale);
+            return pourTransporteur(a, null, null);
         }
 
-        private static AnnonceDto from(Annonce a, String client) {
+        public static AnnonceDto pourTransporteur(Annonce a, tn.transigo.offre.StatutOffre monOffre,
+                                                  tn.transigo.offre.dto.OffreDtos.ContactDto contact) {
+            String nom = a.getClient().getNom();
+            String initiale = nom == null || nom.isBlank() ? "" : " " + nom.trim().charAt(0) + ".";
+            return from(a, a.getClient().getPrenom() + initiale, null, monOffre, contact);
+        }
+
+        public static AnnonceDto pourAdmin(Annonce a, Long nbOffres) {
+            return from(a, a.getClient().getPrenom() + " " + a.getClient().getNom(), nbOffres, null, null);
+        }
+
+        private static AnnonceDto from(Annonce a, String client, Long nbOffres, tn.transigo.offre.StatutOffre monOffre,
+                                       tn.transigo.offre.dto.OffreDtos.ContactDto contact) {
+            var categories = a.getCategories().stream()
+                    .sorted(java.util.Comparator.comparingInt(tn.transigo.referentiel.CategorieVehicule::getOrdre))
+                    .map(CategorieVehiculeDto::from).toList();
             return new AnnonceDto(a.getId(), a.getActivite(), a.getStatut(), a.getDateTransport(), a.getHeure(),
                     a.getDateRetour(), a.getHeureRetour(), LieuDto.from(a.getDepart()), LieuDto.from(a.getArrivee()),
-                    a.getDistanceKm(), a.getDureeMin(), a.isDistanceEstimee(),
-                    a.getCategorie() == null ? null : CategorieVehiculeDto.from(a.getCategorie()),
-                    a.getDetails(), a.getCommentaire(), client, a.getCreeLe(), a.getPublieeLe());
+                    a.getDistanceKm(), a.getDureeMin(), a.isDistanceEstimee(), categories,
+                    a.getDetails(), a.getCommentaire(), client, a.getCreeLe(), a.getPublieeLe(),
+                    a.getMotifModeration(), nbOffres, monOffre, contact);
         }
     }
 

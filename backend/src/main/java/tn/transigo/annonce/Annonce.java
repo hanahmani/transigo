@@ -11,6 +11,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Demande de transport publiée par un client. */
 @Entity
@@ -72,10 +74,12 @@ public class Annonce {
     @Column(name = "distance_estimee", nullable = false)
     private boolean distanceEstimee;
 
-    /** Véhicule souhaité par le client (facultatif). */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "categorie_id")
-    private CategorieVehicule categorie;
+    /** Types de véhicule souhaités : seuls les transporteurs qui en ont un voient l'annonce (vide = tous). */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "annonce_categorie",
+            joinColumns = @JoinColumn(name = "annonce_id"),
+            inverseJoinColumns = @JoinColumn(name = "categorie_id"))
+    private Set<CategorieVehicule> categories = new HashSet<>();
 
     /** Copie du poids (fret) pour filtrer le fil des transporteurs selon la capacité de leurs véhicules. */
     @Column(name = "poids_kg")
@@ -100,6 +104,10 @@ public class Annonce {
 
     @Column(name = "annulee_le")
     private Instant annuleeLe;
+
+    /** Motif du retrait par l'administrateur (modération). */
+    @Column(name = "motif_moderation", length = 500)
+    private String motifModeration;
 
     public Long getId() { return id; }
     public Utilisateur getClient() { return client; }
@@ -126,8 +134,7 @@ public class Annonce {
     public void setDureeMin(Integer dureeMin) { this.dureeMin = dureeMin; }
     public boolean isDistanceEstimee() { return distanceEstimee; }
     public void setDistanceEstimee(boolean distanceEstimee) { this.distanceEstimee = distanceEstimee; }
-    public CategorieVehicule getCategorie() { return categorie; }
-    public void setCategorie(CategorieVehicule categorie) { this.categorie = categorie; }
+    public Set<CategorieVehicule> getCategories() { return categories; }
     public Integer getPoidsKg() { return poidsKg; }
     public void setPoidsKg(Integer poidsKg) { this.poidsKg = poidsKg; }
     public Integer getNbPlaces() { return nbPlaces; }
@@ -141,4 +148,6 @@ public class Annonce {
     public void setPublieeLe(Instant publieeLe) { this.publieeLe = publieeLe; }
     public Instant getAnnuleeLe() { return annuleeLe; }
     public void setAnnuleeLe(Instant annuleeLe) { this.annuleeLe = annuleeLe; }
+    public String getMotifModeration() { return motifModeration; }
+    public void setMotifModeration(String motifModeration) { this.motifModeration = motifModeration; }
 }

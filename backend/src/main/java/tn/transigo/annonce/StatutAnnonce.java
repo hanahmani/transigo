@@ -18,8 +18,8 @@ public enum StatutAnnonce {
         return OUVERTES.contains(this);
     }
 
-    /** Le client peut annuler tant qu'aucune offre n'a été confirmée. */
+    /** Le client peut annuler tant que la course n'a pas commencé (une commission éventuelle est alors remboursée). */
     public boolean annulable() {
-        return this == BROUILLON || estOuverte();
+        return this == BROUILLON || estOuverte() || this == CONFIRMEE;
     }
 }

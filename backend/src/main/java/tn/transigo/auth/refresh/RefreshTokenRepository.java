@@ -19,4 +19,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("delete from RefreshToken r where r.expireLe < :limite")
     int supprimerExpiresAvant(@Param("limite") Instant limite);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("delete from RefreshToken r where r.utilisateur.id = :utilisateurId")
+    void supprimerPourUtilisateur(@org.springframework.data.repository.query.Param("utilisateurId") Long utilisateurId);
 }

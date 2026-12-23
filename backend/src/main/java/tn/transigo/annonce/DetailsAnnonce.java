@@ -38,6 +38,7 @@ public record DetailsAnnonce(
             @NotNull @Min(0) @Max(60) Integer etageArrivee,
             boolean ascenseurArrivee,
             @DecimalMin("1") @DecimalMax("200") BigDecimal volumeM3,
+            Set<ContenuDemenagement> contenu,
             Set<OptionDemenagement> options
     ) {
     }

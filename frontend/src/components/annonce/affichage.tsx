@@ -5,7 +5,7 @@ import { ArrowDown, CalendarDays, ChevronRight, Route } from "lucide-react";
 import { useLibelle } from "../../api/referentiel";
 import { iconeActivite } from "../auth/AuthUI";
 import { Badge, carte, type Couleur } from "../ui";
-import type { Annonce, StatutAnnonce } from "../../types";
+import type { Annonce, StatutAnnonce, StatutOffre } from "../../types";
 
 const couleurStatut: Record<StatutAnnonce, Couleur> = {
   BROUILLON: "gris",
@@ -18,6 +18,27 @@ const couleurStatut: Record<StatutAnnonce, Couleur> = {
   ANNULEE: "gris",
   EXPIREE: "gris",
 };
+
+const couleurOffre: Record<StatutOffre, Couleur> = {
+  ENVOYEE: "bleu",
+  ACCEPTEE: "vert",
+  REFUSEE: "gris",
+  RETIREE: "gris",
+  EXPIREE: "gris",
+  ANNULEE: "rouge",
+};
+
+export function BadgeStatutOffre({ statut }: { statut: StatutOffre }) {
+  const { t } = useTranslation();
+  return <Badge couleur={couleurOffre[statut]}>{t(`offres.statuts.${statut}`)}</Badge>;
+}
+
+/** « 450 DT », « 1 200,50 € » selon la langue. */
+export function formatPrix(montant: number, devise: string, langue: string) {
+  const symbole: Record<string, string> = { TND: "DT", EUR: "€" };
+  const n = montant.toLocaleString(langue, { minimumFractionDigits: montant % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return `${n} ${symbole[devise] ?? devise}`;
+}
 
 export function BadgeStatutAnnonce({ statut }: { statut: StatutAnnonce }) {
   const { t } = useTranslation();
@@ -71,6 +92,10 @@ export function CarteAnnonce({ annonce: a, lien, statut = true }: { annonce: Ann
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-semibold text-navy-900">{essentiel(a, t, i18n.language)}</span>
           {statut && <BadgeStatutAnnonce statut={a.statut} />}
+          {statut && !!a.nbOffres && a.statut === "OFFRES_RECUES" && (
+            <Badge couleur="orange">{t("offres.nbOffres", { count: a.nbOffres })}</Badge>
+          )}
+          {a.monOffre && <BadgeStatutOffre statut={a.monOffre} />}
         </span>
         <span className="mt-2 block space-y-0.5 text-sm text-slate-600">
           <span className="flex items-center gap-2">
@@ -168,6 +193,7 @@ export function DetailsService({ annonce: a }: { annonce: Annonce }) {
     lignes.push([t("annonces.recap.auDepart"), `${etage(m.etageDepart)} · ${t("annonces.form.ascenseur")} : ${oui(m.ascenseurDepart)}`]);
     lignes.push([t("annonces.recap.aLArrivee"), `${etage(m.etageArrivee)} · ${t("annonces.form.ascenseur")} : ${oui(m.ascenseurArrivee)}`]);
     if (m.volumeM3 != null) lignes.push([t("annonces.form.volumeEstime"), `${m.volumeM3} m³`]);
+    if (m.contenu?.length) lignes.push([t("annonces.form.contenu"), liste("contenu", m.contenu)]);
     if (m.options?.length) lignes.push([t("annonces.form.options"), liste("optionDemenagement", m.options)]);
   }
   if (d.remorquage) {
@@ -185,7 +211,7 @@ export function DetailsService({ annonce: a }: { annonce: Annonce }) {
     lignes.push([t("annonces.form.allerRetour"), oui(m.allerRetour)]);
     if (m.options?.length) lignes.push([t("annonces.form.options"), liste("optionBus", m.options)]);
   }
-  if (a.categorie) lignes.push([t("annonces.form.vehiculeSouhaite"), libelle(a.categorie)]);
+  if (a.categories.length) lignes.push([t("annonces.form.vehiculeSouhaite"), a.categories.map(libelle).join(", ")]);
 
   return (
     <dl className="divide-y divide-slate-100 text-sm">
