@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { messageErreur } from "../../api/client";
 import { adminPortefeuilleApi, type SoldeAdmin } from "../../api/portefeuille";
+import { useErreursChamps } from "../../utils/useErreursChamps";
 import { formatPrix } from "../../components/annonce/affichage";
 import { bouton, boutonSecondaire, carte, formatDate, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
 import type { MonPortefeuille, Page, TypeMouvement } from "../../types";
@@ -16,6 +17,7 @@ export default function AdminSoldes() {
   const [choisi, setChoisi] = useState<SoldeAdmin | null>(null);
   const [detail, setDetail] = useState<MonPortefeuille | null>(null);
   const [form, setForm] = useState({ id: "", type: "RECHARGE" as TypeMouvement, montant: "", devise: "TND", reference: "", motif: "" });
+  const { erreurs, lire, signaler } = useErreursChamps();
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
 
@@ -32,9 +34,14 @@ export default function AdminSoldes() {
   async function enregistrer(e: FormEvent) {
     e.preventDefault();
     setErreur(null);
+    const notees: Record<string, string> = {};
+    const id = lire(notees, "id", "N° transporteur", form.id, { min: 1, entier: true });
+    const montant = lire(notees, "montant", "Montant", form.montant, { min: form.type === "RECHARGE" ? 0.01 : -100000, max: 100000 });
+    signaler(notees);
+    if (id == null || montant == null) return;
     try {
-      await adminPortefeuilleApi.crediter(Number(form.id), {
-        type: form.type, montant: Number(form.montant.replace(",", ".")), devise: form.devise, reference: form.reference, motif: form.motif,
+      await adminPortefeuilleApi.crediter(id, {
+        type: form.type, montant, devise: form.devise, reference: form.reference, motif: form.motif,
       });
       setSucces("Mouvement enregistré, le transporteur est prévenu.");
       setForm({ ...form, montant: "", reference: "", motif: "" });
@@ -55,7 +62,8 @@ export default function AdminSoldes() {
       <form onSubmit={enregistrer} className={`${carte} mb-5 grid gap-3 p-4 sm:grid-cols-6`}>
         <label className="block sm:col-span-1">
           <span className="mb-1 block text-xs text-slate-500">N° transporteur *</span>
-          <input required inputMode="numeric" className={inputClass} value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} />
+          <input required inputMode="numeric" aria-invalid={!!erreurs.id} className={inputClass} value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} />
+          {erreurs.id && <span role="alert" className="mt-1 block text-xs text-red-700">{erreurs.id}</span>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Type</span>
@@ -66,7 +74,8 @@ export default function AdminSoldes() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Montant *</span>
-          <input required inputMode="decimal" className={inputClass} value={form.montant} onChange={(e) => setForm({ ...form, montant: e.target.value })} />
+          <input required inputMode="decimal" aria-invalid={!!erreurs.montant} className={inputClass} value={form.montant} onChange={(e) => setForm({ ...form, montant: e.target.value })} />
+          {erreurs.montant && <span role="alert" className="mt-1 block text-xs text-red-700">{erreurs.montant}</span>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Devise</span>

@@ -47,13 +47,29 @@ export async function chercherAdresses(texte: string, pays: string[], langue: st
   return resultats.map(versAdresse).filter((x): x is Adresse => x !== null);
 }
 
+/**
+ * Adresse d'un point (clic sur la carte, position de l'appareil). Les coordonnées restent celles du point :
+ * le géocodage inverse, qui renvoie le centre de la localité, ne sert qu'au libellé et au pays.
+ * Renvoie null si le point n'est dans aucun pays (en mer) ; lève une erreur si le service ne répond pas.
+ */
 export async function adresseDuPoint(lat: number, lng: number, langue: string): Promise<Adresse | null> {
   const params = new URLSearchParams({
     lat: String(lat), lon: String(lng), format: "jsonv2", addressdetails: "1", "accept-language": langue,
   });
   const r = await fetch(`${GEOCODEUR}/reverse?${params}`);
-  if (!r.ok) return null;
-  return versAdresse(await r.json());
+  if (!r.ok) throw new Error("geocodage");
+  const resultat = (await r.json()) as ResultatNominatim & { error?: string };
+  if (resultat.error) return null;
+  const adresse = versAdresse(resultat);
+  return adresse && { ...adresse, lat, lng };
+}
+
+/** Deux points à moins de 20 m l'un de l'autre sont considérés comme le même lieu (même règle que le backend). */
+export function memeLieu(a: { lat: number; lng: number }, b: { lat: number; lng: number }): boolean {
+  const rad = Math.PI / 180;
+  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+  const y = (b.lat - a.lat) * rad;
+  return Math.hypot(x, y) * 6371 < 0.02;
 }
 
 export interface Itineraire {

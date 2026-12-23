@@ -9,7 +9,7 @@ import {
   AuthLayout, BarreActions, BoutonContinuer, BoutonRetour, ChampMotDePasse, ChampTelephone, classeBoutonPrincipal, ErreurFormulaire,
   MessageInfo, TitreEtape,
 } from "../../components/auth/AuthUI";
-import { CodeOtp, LienRenvoi } from "../../components/auth/Code";
+import { CodeOtp, codeRefuse, LienRenvoi } from "../../components/auth/Code";
 import type { CodeEnvoye } from "../../types";
 
 /** Mot de passe oublié : numéro → code SMS + nouveau mot de passe → confirmation. */
@@ -21,12 +21,18 @@ export default function MotDePasseOublie() {
   const { pays: listePays } = useReferentiel();
   const [codeEnvoye, setCodeEnvoye] = useState<CodeEnvoye | null>(null);
   const [code, setCode] = useState("");
+  const [essai, setEssai] = useState(0);              // change pour vider les cases du code
   const [motDePasse, setMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [termine, setTermine] = useState(false);
+
+  function viderCode() {
+    setCode("");
+    setEssai((n) => n + 1);
+  }
 
   async function demander(e: FormEvent) {
     e.preventDefault();
@@ -64,6 +70,7 @@ export default function MotDePasseOublie() {
       setTermine(true);
     } catch (er) {
       setErreur(messageErreur(er));
+      if (codeRefuse(er)) viderCode();
     } finally {
       setEnvoi(false);
     }
@@ -100,11 +107,17 @@ export default function MotDePasseOublie() {
           <MessageInfo icone={MailCheck} couleur="succes">{codeEnvoye.message}</MessageInfo>
           <div>
             <p className="mb-2 text-sm font-medium text-slate-800">{t("champs.code")}</p>
-            <CodeOtp onChange={setCode} />
+            <CodeOtp key={essai} onChange={setCode} />
             {erreurs.code && <p className="mt-1.5 text-sm text-red-700">{erreurs.code}</p>}
           </div>
           <LienRenvoi delaiInitial={codeEnvoye.delaiRenvoi}
-                      onRenvoyer={async () => (await authApi.demandeMotDePasse(telephone)).delaiRenvoi} />
+                      onRenvoyer={async () => {
+                        const { delaiRenvoi } = await authApi.demandeMotDePasse(telephone);
+                        setErreur(null);
+                        setErreurs({});
+                        viderCode();
+                        return delaiRenvoi;
+                      }} />
           <ChampMotDePasse label={t("champs.nouveauMotDePasse")} icone={Lock} requis autoComplete="new-password"
                            placeholder={t("placeholders.motDePasse")} value={motDePasse}
                            onChange={(e) => setMotDePasse(e.target.value)} erreur={erreurs.motDePasse} />

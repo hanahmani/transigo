@@ -72,7 +72,8 @@ export function ChampAdresse({ label, lettre, valeur, onChange, pays, maPosition
       async ({ coords }) => {
         const a = await adresseDuPoint(coords.latitude, coords.longitude, i18n.language).catch(() => null);
         setRecherche(false);
-        if (a) choisir(a);
+        if (a && pays.length && !pays.includes(a.pays)) setErreur(t("annonces.adresse.horsZone"));
+        else if (a) choisir(a);
         else setErreur(t("annonces.adresse.positionImpossible"));
       },
       () => { setRecherche(false); setErreur(t("annonces.adresse.positionRefusee")); },

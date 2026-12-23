@@ -1,7 +1,9 @@
 package tn.transigo.commun.exception;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +19,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Toutes les erreurs renvoient un JSON du type { "message": "...", "code": "...", "erreurs": {...} }. */
 @RestControllerAdvice
@@ -44,6 +48,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> jsonIllisible(HttpMessageNotReadableException e) {
+        // Une valeur du mauvais type (texte dans un nombre…) est rattachée à son champ, comme une erreur de validation
+        if (e.getCause() instanceof JsonMappingException json && !json.getPath().isEmpty()) {
+            String champ = json.getPath().stream().map(JsonMappingException.Reference::getFieldName)
+                    .filter(Objects::nonNull).collect(Collectors.joining("."));
+            if (!champ.isEmpty()) {
+                String message = "en".equals(LocaleContextHolder.getLocale().getLanguage()) ? "is not valid" : "n'est pas valide";
+                return ResponseEntity.badRequest().body(Map.of("message", "Données invalides", "erreurs", Map.of(champ, message)));
+            }
+        }
         return ResponseEntity.badRequest().body(Map.of("message", "Requête mal formée"));
     }
 

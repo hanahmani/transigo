@@ -167,13 +167,17 @@ export interface Page<T> {
 
 export type TypeDocument = "CERTIFICAT_IMMATRICULATION" | "ASSURANCE" | "CONTROLE_TECHNIQUE";
 export type EtatDocument = "MANQUANT" | "EN_ATTENTE" | "REFUSE" | "EXPIRE" | "EXPIRE_BIENTOT" | "VALIDE";
-export type EtatVehicule = "CONFORME" | "EXPIRE_BIENTOT" | "A_COMPLETER" | "NON_CONFORME";
+export type EtatVehicule = "CONFORME" | "EXPIRE_BIENTOT" | "EN_VERIFICATION" | "A_COMPLETER" | "NON_CONFORME";
 
 export type Equipement =
   | "HAYON_ELEVATEUR" | "CHARIOT_EMBARQUE" | "GROUPE_FRIGORIFIQUE" | "EQUIPEMENT_ADR" | "SANGLES_ARRIMAGE"
   | "MONTE_MEUBLE" | "COUVERTURES_PROTECTION" | "DIABLE"
   | "PLATEAU_INTEGRAL" | "TREUIL" | "CHARIOTS_DEPLACEMENT"
   | "CLIMATISATION" | "WIFI" | "ACCES_PMR" | "SOUTE_BAGAGES" | "MULTIMEDIA";
+
+/** Le transporteur a quelque chose à faire : document manquant, refusé, expiré ou à renouveler. */
+export const vehiculeATraiter = (v: { etatConformite: EtatVehicule }) =>
+  v.etatConformite !== "CONFORME" && v.etatConformite !== "EN_VERIFICATION";
 
 /** Équipements proposés selon l'activité (même règle que l'enum Equipement du backend). */
 export const EQUIPEMENTS: Record<Activite, Equipement[]> = {

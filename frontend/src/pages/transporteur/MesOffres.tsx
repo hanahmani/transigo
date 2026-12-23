@@ -28,7 +28,7 @@ export default function MesOffres() {
     <>
       <h1 className="text-2xl font-bold text-navy-900">{t("offres.mes.titre")}</h1>
       <p className="mb-5 text-slate-500">{t("offres.mes.sousTitre")}</p>
-      <div role="tablist" className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" className="-mx-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
         {ONGLETS.map((o) => (
           <button key={o} role="tab" aria-selected={o === onglet} onClick={() => { setParams({ onglet: o }); setPage(0); }}
                   className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
