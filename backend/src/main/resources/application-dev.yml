@@ -1,0 +1,5 @@
+# Réglages de développement, utilisés seulement par « mvn spring-boot:run » (voir le profil dans pom.xml).
+# Le fichier .jar et l'image Docker n'activent pas ce profil : ils gardent les valeurs de application.yml.
+app:
+  commission:
+    taux: ${COMMISSION_TAUX:10}   # test du portefeuille ; 0 % par défaut partout ailleurs

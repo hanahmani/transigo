@@ -80,7 +80,7 @@ const conditionsFr: PageLegale = {
     ] },
     { titre: "Tarifs", paragraphes: [
       "Transigo est gratuit pour les clients.",
-      "Pour les transporteurs, une commission peut être prélevée sur un solde prépayé quand une offre est confirmée. Pendant le lancement, cette commission est de 0 %. Tout changement de taux est annoncé à l'avance et ne s'applique qu'aux offres envoyées après son entrée en vigueur. Les conditions de recharge et de remboursement du solde sont communiquées au moment de la recharge.",
+      "Pour les transporteurs, une commission peut être prélevée sur un solde prépayé quand une offre est confirmée.{{taux}} Tout changement de taux est annoncé à l'avance et ne s'applique qu'aux offres envoyées après son entrée en vigueur. Les conditions de recharge et de remboursement du solde sont communiquées au moment de la recharge.",
     ] },
     { titre: "Annulation", paragraphes: [
       "Le client peut annuler sa demande tant que le transport n'a pas commencé ; une commission déjà prélevée est alors rendue au transporteur. Le transporteur peut retirer son offre tant qu'elle n'a pas été choisie.",
@@ -156,7 +156,7 @@ const conditionsEn: PageLegale = {
     ] },
     { titre: "Fees", paragraphes: [
       "Transigo is free for customers.",
-      "For carriers, a commission may be taken from a prepaid balance when a quote is confirmed. During launch, this commission is 0%. Any change is announced in advance and applies only to quotes sent after it takes effect. Top-up and refund conditions for the balance are given when you top up.",
+      "For carriers, a commission may be taken from a prepaid balance when a quote is confirmed.{{taux}} Any change is announced in advance and applies only to quotes sent after it takes effect. Top-up and refund conditions for the balance are given when you top up.",
     ] },
     { titre: "Cancellation", paragraphes: [
       "Customers can cancel a request until the job has started; any commission already taken is returned to the carrier. Carriers can withdraw a quote until it has been chosen.",
@@ -172,8 +172,19 @@ const conditionsEn: PageLegale = {
   ],
 };
 
-export function pageLegale(page: "confidentialite" | "conditions", langue: string): PageLegale {
+/** Phrase sur le taux en vigueur ; rien si le taux n'est pas connu. */
+function phraseTaux(taux: number | null, en: boolean): string {
+  if (taux === null) return "";
+  if (taux === 0) return en ? " During launch, this commission is 0%." : " Pendant le lancement, cette commission est de 0 %.";
+  return en ? ` The current rate is ${taux.toLocaleString("en")}% of the price.` : ` Le taux actuel est de ${taux.toLocaleString("fr")} % du prix.`;
+}
+
+export function pageLegale(page: "confidentialite" | "conditions", langue: string, taux: number | null): PageLegale {
   const en = langue.startsWith("en");
   if (page === "confidentialite") return en ? confidentialiteEn : confidentialiteFr;
-  return en ? conditionsEn : conditionsFr;
+  const contenu = en ? conditionsEn : conditionsFr;
+  return {
+    ...contenu,
+    sections: contenu.sections.map((s) => ({ ...s, paragraphes: s.paragraphes.map((p) => p.replace("{{taux}}", phraseTaux(taux, en))) })),
+  };
 }

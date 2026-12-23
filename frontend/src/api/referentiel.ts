@@ -6,6 +6,7 @@ import type { CategorieVehicule, Pays, Region } from "../types";
 // Les listes de référence changent rarement : on les garde en mémoire pendant la visite
 let paysCache: Promise<Pays[]> | null = null;
 let regionsCache: Promise<Region[]> | null = null;
+let tauxCache: Promise<{ taux: number }> | null = null;
 let categoriesCache: Promise<CategorieVehicule[]> | null = null;
 
 function charger<T>(url: string, cache: Promise<T> | null, maj: (p: Promise<T> | null) => void): Promise<T> {
@@ -38,6 +39,18 @@ export function useReferentiel() {
 
   return { pays, regions, categories, erreur };
 }
+
+/** Taux de commission en vigueur, en %. null tant qu'il n'est pas connu : aucun taux n'est alors affiché. */
+export function useTauxCommission(): number | null {
+  const [taux, setTaux] = useState<number | null>(null);
+  useEffect(() => {
+    charger("/referentiel/commission", tauxCache, (p) => { tauxCache = p; }).then((r) => setTaux(Number(r.taux))).catch(() => undefined);
+  }, []);
+  return taux;
+}
+
+/** Texte à afficher selon le taux : `lancement` à 0 %, `commission` sinon, `neutre` si le taux est inconnu. */
+export const cleTaux = (taux: number | null) => (taux === null ? "neutre" : taux === 0 ? "lancement" : "commission");
 
 /** Choisit le libellé français ou anglais selon la langue de l'interface. */
 export function useLibelle() {

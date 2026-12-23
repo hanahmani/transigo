@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ const categorie = { id: 9, code: "BUS", activite: "BUS", libelleFr: "Autocar", l
 const lieu = { adresse: "Sfax", pays: "TN", lat: 34.7, lng: 10.7 };
 const COORDONNEES = /coordonnées du client vous seront communiquées/;
 
-let etat: { annonce: StatutAnnonce; offre: StatutOffre | null; anticipe: boolean; pays: string };
+let etat: { occupe?: string;  annonce: StatutAnnonce; offre: StatutOffre | null; anticipe: boolean; pays: string };
 let appels: Appel[];
 /** Adresse et paramètres de chaque modification envoyée. */
 const envois = () => appels.filter((a) => a.methode === "patch" || a.methode === "put");
@@ -50,6 +50,7 @@ beforeEach(() => {
     if (methode === "put") { etat.offre = "ENVOYEE"; return { data: offre() }; }
     if (url === "/transporteur/annonces/41") return { data: annonce() };
     if (url === "/transporteur/annonces/41/offre") return { data: offre() };
+    if (url === "/transporteur/offres/occupations") return { data: etat.occupe ? [{ vehiculeId: 5, date: etat.occupe, annonceId: 99 }] : [] };
     if (url === "/transporteur/vehicules") return { data: [vehicule] };
     return { status: 404 };
   });
@@ -115,6 +116,19 @@ describe("offre du transporteur", () => {
     await user.click(screen.getByText("Envoyer l'offre"));
     expect(await screen.findByText("Offre envoyée. Le client est prévenu.")).toBeTruthy();
     expect(screen.queryByText("Offre modifiée.")).toBeNull();
+  });
+
+  it("un véhicule déjà pris ce jour-là est signalé, sans bloquer l'envoi", async () => {
+    Object.assign(etat, { annonce: "PUBLIEE", offre: null, occupe: "2099-12-26" });
+    const user = userEvent.setup();
+    await ouvrirDemande();
+    expect(await screen.findByText(/a déjà une course confirmée le 26\/12/)).toBeTruthy();
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: "2099-12-27" } });
+    expect(screen.queryByText(/a déjà une course confirmée/)).toBeNull();
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: "2099-12-26" } });
+    await user.type(screen.getByPlaceholderText("350"), "420");
+    await user.click(screen.getByText("Envoyer l'offre"));
+    expect(await screen.findByText("Offre envoyée. Le client est prévenu.")).toBeTruthy();
   });
 
   it("le prix affiche la devise du pays de départ", async () => {

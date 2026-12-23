@@ -1,10 +1,14 @@
 package tn.transigo.offre;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
 import tn.transigo.annonce.Annonce;
 import tn.transigo.annonce.AnnonceRepository;
+import tn.transigo.annonce.AnnonceService;
 import tn.transigo.annonce.Compatibilite;
 import tn.transigo.annonce.Lieu;
 import tn.transigo.annonce.StatutAnnonce;
@@ -12,11 +16,13 @@ import tn.transigo.commun.exception.ApiException;
 import tn.transigo.flotte.Vehicule;
 import tn.transigo.notification.NotificationService;
 import tn.transigo.notification.TypeNotification;
+import tn.transigo.offre.dto.OffreDtos.OccupationDto;
 import tn.transigo.offre.dto.OffreDtos.OffreDto;
 import tn.transigo.offre.dto.OffreDtos.OffreRequest;
 import tn.transigo.portefeuille.*;
 import tn.transigo.referentiel.Activite;
 import tn.transigo.referentiel.CategorieVehicule;
+import tn.transigo.referentiel.CategorieVehiculeRepository;
 import tn.transigo.referentiel.PaysRepository;
 import tn.transigo.transporteur.ProfilTransporteur;
 import tn.transigo.transporteur.ProfilTransporteurRepository;
@@ -350,5 +356,84 @@ class ParcoursCourseTest {
         OffreService service = le(VEILLE);
         service.accepter(70L, CLIENT);
         refuse("OFFRE_CLOSE", () -> service.retirer(70L, ALI));
+    }
+
+    // ---------- Commission à 10 % ----------
+
+    @Test
+    void aDixPourCentLeSoldeEstVerifieALEnvoiEtPreleveUneFoisALaConfirmation() {
+        solde(ALI, "39.99");
+        refuse("SOLDE_INSUFFISANT", () -> envoyer(le(VEILLE, "10")));
+        solde(ALI, "40.00");
+        envoyer(le(VEILLE, "10"));
+        assertTrue(enregistres.isEmpty());                               // rien à l'envoi
+
+        OffreService service = le(VEILLE, "10");
+        service.accepter(70L, CLIENT);
+        refuse("OFFRE_INDISPONIBLE", () -> service.accepter(70L, CLIENT));
+        refuse("OFFRE_INDISPONIBLE", () -> service.accepter(80L, CLIENT));
+        service.demarrer(70L, ALI, true);
+        service.livrer(70L, ALI);
+        service.cloturer(41L, CLIENT);
+        assertEquals(1, enregistres.size());                             // ni au départ, ni à la livraison, ni à la clôture
+        assertEquals(new BigDecimal("-40.00"), enregistres.get(0).getMontant());
+        assertEquals(new BigDecimal("40.00"), offreAli.getCommission());
+        assertEquals(new BigDecimal("0.00"), portefeuille(ALI).getSolde());
+    }
+
+    @Test
+    void uneOffreNonRetenueNePaieRien() {
+        solde(SOCIETE, "50.00");
+        le(VEILLE, "10").accepter(70L, CLIENT);
+        assertEquals(new BigDecimal("50.00"), portefeuille(SOCIETE).getSolde());
+        assertNull(offreSociete.getCommission());
+    }
+
+    @Test
+    void lAnnulationParLeClientRembourseUneSeuleFois() {
+        OffreService service = le(VEILLE, "10");
+        AnnonceService clientService = new AnnonceService(annonces, mock(UtilisateurRepository.class), mock(PaysRepository.class),
+                mock(CategorieVehiculeRepository.class), compatibilite, service, offres, notifications,
+                mock(ApplicationEventPublisher.class), Clock.fixed(Instant.parse(VEILLE), ZoneOffset.UTC));
+        annonce.setArrivee(annonce.getDepart());
+        service.accepter(70L, CLIENT);
+        assertEquals(new BigDecimal("60.00"), portefeuille(ALI).getSolde());
+        clientService.annuler(41L, CLIENT);
+        refuse("ANNULATION_IMPOSSIBLE", () -> clientService.annuler(41L, CLIENT));
+        assertEquals(new BigDecimal("100.00"), portefeuille(ALI).getSolde());
+        assertEquals(List.of(TypeMouvement.COMMISSION, TypeMouvement.REMBOURSEMENT),
+                enregistres.stream().map(MouvementPortefeuille::getType).toList());
+    }
+
+    /** PROBLÈME CONNU : le taux lu à la confirmation est appliqué, contrairement aux conditions d'utilisation (« Tarifs »). */
+    @Test
+    @Disabled("En attente de l'accord de l'équipe : le taux n'est pas enregistré avec l'offre")
+    void uneOffreGardeLeTauxEnVigueurALEnvoi() {
+        envoyer(le(VEILLE, "10"));
+        le(VEILLE, "20").accepter(70L, CLIENT);                          // le taux a changé entre-temps
+        assertEquals(new BigDecimal("40.00"), offreAli.getCommission());
+    }
+
+    // ---------- Mes offres ----------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void uneCourseClotureeEstLueDansTermineesEtPlusDansAcceptees() {
+        Page<Offre> vide = mock(Page.class);
+        when(vide.getContent()).thenReturn(List.of());
+        when(offres.coursesNonCloturees(eq(ALI), any())).thenReturn(vide);
+        when(offres.terminees(eq(ALI), any(), any())).thenReturn(vide);
+        OffreService service = le(VEILLE);
+        service.mesOffres(ALI, OffreService.Onglet.ACCEPTEES, 0);
+        service.mesOffres(ALI, OffreService.Onglet.AUTRES, 0);
+        verify(offres).coursesNonCloturees(eq(ALI), any());
+        verify(offres).terminees(eq(ALI), eq(EnumSet.of(StatutOffre.REFUSEE, StatutOffre.RETIREE, StatutOffre.EXPIREE, StatutOffre.ANNULEE)), any());
+    }
+
+    @Test
+    void unVehiculeDejaPrisEstSignaleSansBloquerLOffre() {
+        when(offres.occupations(ALI)).thenReturn(List.<Object[]>of(new Object[]{70L, LocalDate.of(2026, 12, 26), 99L}));
+        assertEquals(List.of(new OccupationDto(70L, LocalDate.of(2026, 12, 26), 99L)), le(VEILLE).occupations(ALI));
+        assertDoesNotThrow(() -> envoyer(le(VEILLE))); // même véhicule, même jour : l'offre part quand même
     }
 }

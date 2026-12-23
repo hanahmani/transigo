@@ -1,5 +1,7 @@
 import { Fragment, useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { formatNombre } from "../ui";
+import { cleTaux, useTauxCommission } from "../../api/referentiel";
 import { Link } from "react-router-dom";
 import {
   Anchor, Archive, ArrowLeft, ArrowRight, ArrowUpFromLine, Building2, Bus, BusFront, Car, CarFront, Check, CircleAlert,
@@ -138,10 +140,11 @@ export function Pastille({ icone: Icone, children }: { icone?: LucideIcon; child
 
 export function BandeauOffre() {
   const { t } = useTranslation();
+  const taux = useTauxCommission();
   return (
     <div className="mb-5 flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3.5 text-sm font-semibold leading-snug text-brand-800">
       <Gift size={22} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
-      <span>{t("offre")}</span>
+      <span>{t(`offre.${cleTaux(taux)}`, { taux: formatNombre(taux ?? 0) })}</span>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { messageErreur } from "../../api/client";
 import { adminApi } from "../../api/dossier";
-import { Badge, boutonSecondaire, carte, formatDate, formatTelephone, MessageErreur } from "../../components/ui";
+import { Badge, boutonSecondaire, carte, fiche, formatDate, formatTelephone, MessageErreur } from "../../components/ui";
 import type { Page, StatutCompte, TransporteurResume } from "../../types";
 
 const ONGLETS: StatutCompte[] = ["EN_ATTENTE_VALIDATION", "REFUSE", "ACTIF", "SUSPENDU"];
@@ -42,9 +42,9 @@ export default function Transporteurs() {
 
       {erreur && <div className="mb-4"><MessageErreur>{erreur}</MessageErreur></div>}
 
-      <div className={`${carte} overflow-x-auto`}>
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+      <div className={`${carte} overflow-hidden`}>
+        <table className={fiche.table}>
+          <thead className={fiche.entete}>
             <tr>
               <th className="px-4 py-3 font-medium">{t("admin.transporteurs.transporteur")}</th>
               <th className="px-4 py-3 font-medium">{t("admin.transporteurs.telephone")}</th>
@@ -54,27 +54,28 @@ export default function Transporteurs() {
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className={fiche.corps}>
             {!resultat && !erreur && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">{t("app.chargement")}</td></tr>
+              <tr className="block lg:table-row"><td colSpan={6} className="block px-4 py-6 text-center text-slate-400 lg:table-cell">{t("app.chargement")}</td></tr>
             )}
             {resultat?.contenu.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">{t("admin.transporteurs.aucun")}</td></tr>
+              <tr className="block lg:table-row"><td colSpan={6} className="block px-4 py-6 text-center text-slate-400 lg:table-cell">{t("admin.transporteurs.aucun")}</td></tr>
             )}
             {resultat?.contenu.map((x) => (
-              <tr key={x.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3">
+              <tr key={x.id} className={`${fiche.ligne} hover:bg-slate-50`}>
+                <td className="block pb-2 lg:table-cell lg:px-4 lg:py-3">
                   <Link to={`/admin/transporteurs/${x.id}`} className="font-medium text-navy-900 hover:underline">{x.prenom} {x.nom}</Link>
                   <div className="text-slate-400">{[x.raisonSociale, x.ville, x.pays].filter(Boolean).join(" · ")}</div>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap" dir="ltr">{formatTelephone(x.telephone)}</td>
-                <td className="px-4 py-3">{x.activites.map((a) => t(`activites.${a}`)).join(", ")}</td>
-                <td className="px-4 py-3">
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("admin.transporteurs.telephone")}</span><span className="whitespace-nowrap" dir="ltr">{formatTelephone(x.telephone)}</span></td>
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("admin.transporteurs.activites")}</span>{x.activites.map((a) => t(`activites.${a}`)).join(", ")}</td>
+                <td className={fiche.cellule}>
+                  <span className={fiche.intitule}>{t("admin.transporteurs.dossier")}</span>
                   {x.dossierComplet ? <Badge couleur="vert">{t("admin.complet")}</Badge> : <Badge couleur="orange">{t("admin.incomplet")}</Badge>}
                 </td>
-                <td className="px-4 py-3">{formatDate(x.creeLe)}</td>
-                <td className="px-4 py-3 text-right">
-                  <Link to={`/admin/transporteurs/${x.id}`} className="font-medium text-navy-700 hover:underline">
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("admin.transporteurs.inscritLe")}</span>{formatDate(x.creeLe)}</td>
+                <td className="block pt-3 lg:table-cell lg:px-4 lg:py-3 lg:text-right">
+                  <Link to={`/admin/transporteurs/${x.id}`} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-slate-300 px-4 font-medium text-navy-700 hover:underline lg:min-h-0 lg:border-0 lg:px-0">
                     {t("admin.transporteurs.examiner")} →
                   </Link>
                 </td>

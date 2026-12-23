@@ -28,10 +28,19 @@ public class PortefeuilleController {
     ) {
     }
 
+    public record TauxCommissionDto(BigDecimal taux) {
+    }
+
     private final PortefeuilleService service;
 
     public PortefeuilleController(PortefeuilleService service) {
         this.service = service;
+    }
+
+    /** Taux de commission en vigueur (en %), affiché aux visiteurs sur l'accueil et l'inscription. */
+    @GetMapping("/api/referentiel/commission")
+    public TauxCommissionDto tauxCommission() {
+        return new TauxCommissionDto(service.tauxCommission());
     }
 
     @GetMapping("/api/transporteur/portefeuille")

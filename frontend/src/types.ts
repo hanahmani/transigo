@@ -361,6 +361,13 @@ export interface Offre {
   modifieeLe: string;
 }
 
+/** Véhicule qui a déjà une course confirmée ce jour-là. */
+export interface Occupation {
+  vehiculeId: number;
+  date: string;
+  annonceId: number;
+}
+
 export interface MonOffre {
   offre: Offre;
   annonce: Annonce;

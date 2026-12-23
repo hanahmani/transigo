@@ -15,7 +15,11 @@ export const fr = {
     inscriptionTransporteur: "Devenir transporteur",
     envoiEnCours: "Envoi…",
   },
-  offre: "Offre de lancement : inscription gratuite et 0 % de commission pendant le lancement !",
+  offre: {
+    lancement: "Offre de lancement : inscription gratuite et 0 % de commission pendant le lancement !",
+    commission: "Inscription gratuite. Commission de {{taux}} % du prix, prélevée seulement quand un client confirme une offre.",
+    neutre: "Inscription gratuite.",
+  },
   etapes: {
     profil: "Profil",
     identifiants: "Identifiants",
@@ -166,6 +170,9 @@ export const fr = {
     succes: "Mot de passe modifié. Vous pouvez maintenant vous connecter.",
   },
   app: {
+    menu: "Menu",
+    ouvrirMenu: "Ouvrir le menu",
+    fermerMenu: "Fermer le menu",
     tableauDeBord: "Tableau de bord",
     maFlotte: "Ma flotte",
     monDossier: "Mon dossier",
@@ -738,6 +745,7 @@ export const fr = {
       retirer: "Retirer",
       votreOffre: "Votre offre",
       attente: "Le client compare les offres. Vous serez prévenu de sa décision.",
+      dejaPris: "Ce véhicule a déjà une course confirmée le {{date}}. Vous pouvez quand même envoyer l'offre si les deux trajets sont possibles.",
       aucunVehicule: "Aucun de vos véhicules disponibles ne correspond à cette demande.",
       course: {
         CONFIRMEE: "Course confirmée",
@@ -883,7 +891,9 @@ export const fr = {
     },
     transporteur: {
       titre: "Vous êtes transporteur ?",
-      texte: "Recevez les demandes qui correspondent à votre flotte. 0 % de commission pendant le lancement.",
+      texte: "Recevez les demandes qui correspondent à votre flotte.",
+      lancement: "0 % de commission pendant le lancement.",
+      commission: "Commission de {{taux}} % sur les courses confirmées.",
       bouton: "Créer mon compte transporteur",
     },
   },

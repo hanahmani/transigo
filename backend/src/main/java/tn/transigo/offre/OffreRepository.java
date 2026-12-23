@@ -30,6 +30,24 @@ public interface OffreRepository extends JpaRepository<Offre, Long> {
     @EntityGraph(attributePaths = {"annonce", "annonce.client", "annonce.categories", "vehicule", "vehicule.categorie"})
     Page<Offre> findByTransporteurIdAndStatutIn(Long transporteurId, Collection<StatutOffre> statuts, Pageable pageable);
 
+    /** « Acceptées » : courses confirmées, en cours ou livrées, tant que le client ne les a pas clôturées. */
+    @EntityGraph(attributePaths = {"annonce", "annonce.client", "annonce.categories", "vehicule", "vehicule.categorie"})
+    @Query("select o from Offre o where o.transporteur.id = :t and o.statut = tn.transigo.offre.StatutOffre.ACCEPTEE "
+            + "and o.annonce.statut <> tn.transigo.annonce.StatutAnnonce.CLOTUREE")
+    Page<Offre> coursesNonCloturees(@Param("t") Long transporteurId, Pageable pageable);
+
+    /** « Terminées » : courses clôturées, et offres dans un des statuts donnés (annulées, non retenues…). */
+    @EntityGraph(attributePaths = {"annonce", "annonce.client", "annonce.categories", "vehicule", "vehicule.categorie"})
+    @Query("select o from Offre o where o.transporteur.id = :t and (o.statut in :statuts "
+            + "or (o.statut = tn.transigo.offre.StatutOffre.ACCEPTEE and o.annonce.statut = tn.transigo.annonce.StatutAnnonce.CLOTUREE))")
+    Page<Offre> terminees(@Param("t") Long transporteurId, @Param("statuts") Collection<StatutOffre> statuts, Pageable pageable);
+
+    /** Véhicule, date et annonce des courses confirmées ou en cours d'un transporteur. */
+    @Query("select o.vehicule.id, o.dateProposee, o.annonce.id from Offre o where o.transporteur.id = :t "
+            + "and o.statut = tn.transigo.offre.StatutOffre.ACCEPTEE and o.annonce.statut in "
+            + "(tn.transigo.annonce.StatutAnnonce.CONFIRMEE, tn.transigo.annonce.StatutAnnonce.EN_COURS)")
+    List<Object[]> occupations(@Param("t") Long transporteurId);
+
     List<Offre> findByAnnonceIdAndStatut(Long annonceId, StatutOffre statut);
 
     long countByAnnonceIdAndStatut(Long annonceId, StatutOffre statut);

@@ -5,7 +5,7 @@ import { Wallet } from "lucide-react";
 import { messageErreur } from "../../api/client";
 import { portefeuilleApi } from "../../api/portefeuille";
 import { formatPrix } from "../../components/annonce/affichage";
-import { carte, formatDate, MessageErreur } from "../../components/ui";
+import { carte, formatDate, formatNombre, MessageErreur } from "../../components/ui";
 import type { MonPortefeuille } from "../../types";
 import { Pagination } from "../client/MesAnnonces";
 
@@ -43,7 +43,7 @@ export default function Portefeuille() {
         <p className="font-semibold text-navy-900">
           {Number(donnees.tauxCommission) === 0
             ? t("portefeuille.lancement")
-            : t("portefeuille.commission", { taux: donnees.tauxCommission })}
+            : t("portefeuille.commission", { taux: formatNombre(Number(donnees.tauxCommission)) })}
         </p>
         <p>{t("portefeuille.fonctionnement")}</p>
         <p>

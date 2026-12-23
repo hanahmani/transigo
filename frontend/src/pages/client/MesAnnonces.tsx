@@ -36,11 +36,11 @@ export default function MesAnnonces() {
         </Link>
       </div>
 
-      <div role="tablist" className="-mx-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" className="mb-5 grid grid-cols-2 border-b border-slate-200 sm:flex sm:gap-1">
         {ONGLETS.map((o) => (
           <button key={o} role="tab" aria-selected={o === onglet}
                   onClick={() => { setParams({ onglet: o }); setPage(0); }}
-                  className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+                  className={`-mb-px min-h-11 border-b-2 px-2 py-2.5 text-sm sm:px-3 font-medium transition ${
                     o === onglet ? "border-brand-500 text-navy-900" : "border-transparent text-slate-500 hover:text-navy-700"
                   }`}>
             {t(`annonces.mes.onglets.${o}`)}

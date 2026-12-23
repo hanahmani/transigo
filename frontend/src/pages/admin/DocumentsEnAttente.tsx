@@ -4,13 +4,9 @@ import { Link } from "react-router-dom";
 import { messageErreur } from "../../api/client";
 import { adminFlotteApi, ouvrirDocument } from "../../api/flotte";
 import {
-  boutonDanger, boutonSecondaire, carte, formatDate, inputClass, MessageErreur,
+  boutonDanger, boutonSecondaire, carte, fiche, formatDate, inputClass, MessageErreur,
 } from "../../components/ui";
 import type { DocumentEnAttente } from "../../types";
-
-/** Sous 1024 px, chaque ligne devient une fiche : les actions restent visibles sans défilement horizontal. */
-const cellule = "flex gap-3 py-1 lg:table-cell lg:px-4 lg:py-3";
-const intitule = "w-28 shrink-0 text-slate-500 lg:hidden";
 
 export default function DocumentsEnAttente() {
   const { t } = useTranslation();
@@ -46,8 +42,8 @@ export default function DocumentsEnAttente() {
       {erreur && <div className="mb-4"><MessageErreur>{erreur}</MessageErreur></div>}
 
       <div className={`${carte} overflow-hidden`}>
-        <table className="block w-full text-left text-sm lg:table">
-          <thead className="hidden bg-slate-50 text-slate-500 lg:table-header-group">
+        <table className={fiche.table}>
+          <thead className={fiche.entete}>
             <tr>
               <th className="px-4 py-3 font-medium">{t("flotte.admin.transporteur")}</th>
               <th className="px-4 py-3 font-medium">{t("flotte.admin.vehicule")}</th>
@@ -57,7 +53,7 @@ export default function DocumentsEnAttente() {
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="block divide-y divide-slate-100 lg:table-row-group">
+          <tbody className={fiche.corps}>
             {documents === null && !erreur && (
               <tr className="block lg:table-row"><td colSpan={6} className="block lg:table-cell px-4 py-6 text-center text-slate-400">{t("app.chargement")}</td></tr>
             )}
@@ -72,10 +68,10 @@ export default function DocumentsEnAttente() {
                   </Link>
                   {entreprise && <div className="text-slate-400">{transporteur}</div>}
                 </td>
-                <td className={cellule}><span className={intitule}>{t("flotte.admin.vehicule")}</span>{immatriculation}</td>
-                <td className={cellule}><span className={intitule}>{t("flotte.admin.document")}</span>{t(`flotte.documents.${doc.type}`)}</td>
-                <td className={cellule}><span className={intitule}>{t("flotte.admin.expiration")}</span>{formatDate(doc.dateExpiration)}</td>
-                <td className={cellule}><span className={intitule}>{t("flotte.admin.envoyeLe")}</span>{formatDate(doc.creeLe)}</td>
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("flotte.admin.vehicule")}</span>{immatriculation}</td>
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("flotte.admin.document")}</span>{t(`flotte.documents.${doc.type}`)}</td>
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("flotte.admin.expiration")}</span>{formatDate(doc.dateExpiration)}</td>
+                <td className={fiche.cellule}><span className={fiche.intitule}>{t("flotte.admin.envoyeLe")}</span>{formatDate(doc.creeLe)}</td>
                 <td className="block pt-3 lg:table-cell lg:px-4 lg:py-3">
                   {refusEnCours === doc.id ? (
                     <div className="flex flex-col gap-2 lg:min-w-64">

@@ -17,7 +17,11 @@ export const en: Traductions = {
     inscriptionTransporteur: "Become a carrier",
     envoiEnCours: "Sending…",
   },
-  offre: "Launch offer: free sign-up and 0% commission during the launch period!",
+  offre: {
+    lancement: "Launch offer: free sign-up and 0% commission during the launch period!",
+    commission: "Free sign-up. {{taux}}% commission on the price, taken only when a customer confirms a quote.",
+    neutre: "Free sign-up.",
+  },
   etapes: {
     profil: "Profile",
     identifiants: "Credentials",
@@ -168,6 +172,9 @@ export const en: Traductions = {
     succes: "Password changed. You can now sign in.",
   },
   app: {
+    menu: "Menu",
+    ouvrirMenu: "Open menu",
+    fermerMenu: "Close menu",
     tableauDeBord: "Dashboard",
     maFlotte: "My fleet",
     monDossier: "My file",
@@ -740,6 +747,7 @@ export const en: Traductions = {
       retirer: "Withdraw",
       votreOffre: "Your quote",
       attente: "The customer is comparing quotes. We'll let you know their decision.",
+      dejaPris: "This vehicle already has a confirmed job on {{date}}. You can still send the quote if both trips are possible.",
       aucunVehicule: "None of your available vehicles matches this request.",
       course: {
         CONFIRMEE: "Job confirmed",
@@ -885,7 +893,9 @@ export const en: Traductions = {
     },
     transporteur: {
       titre: "Are you a carrier?",
-      texte: "Get the requests that match your fleet. 0% commission during launch.",
+      texte: "Get the requests that match your fleet.",
+      lancement: "0% commission during launch.",
+      commission: "{{taux}}% commission on confirmed jobs.",
       bouton: "Create my carrier account",
     },
   },

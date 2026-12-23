@@ -102,10 +102,10 @@ export function Cloche() {
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}
               aria-label={t("notifications.titre") + (nonLues ? ` (${nonLues})` : "")}
-              className="relative rounded-lg p-2 text-navy-100 transition hover:bg-white/10 hover:text-white">
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-navy-100 md:h-9 md:w-9 transition hover:bg-white/10 hover:text-white">
         <Bell size={20} />
         {nonLues > 0 && (
-          <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">
+          <span className="absolute end-0.5 top-0.5 md:-end-0.5 md:-top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">
             {nonLues > 9 ? "9+" : nonLues}
           </span>
         )}

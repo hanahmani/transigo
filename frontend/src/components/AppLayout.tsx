@@ -3,13 +3,14 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LimiteErreur } from "./LimiteErreur";
+import { MenuMobile, type Lien } from "./MenuMobile";
 import { Cloche } from "./Notifications";
 import { boutonSecondaire } from "./ui";
 import { useAuth } from "../auth/AuthContext";
 import type { Utilisateur } from "../types";
 
 /** Menu de chaque espace (avant sa validation, un transporteur accède à son dossier et à sa flotte). */
-function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
+function menu(u: Utilisateur, t: TFunction): Lien[] {
   if (u.role === "ADMIN")
     return [
       { to: "/admin", libelle: t("admin.transporteurs.titre") },
@@ -49,13 +50,15 @@ export function AppLayout() {
     navigate("/connexion", { replace: true });
   }
 
+  const changerLangue = () => void i18n.changeLanguage(i18n.language === "en" ? "fr" : "en");
+
   const liens = utilisateur ? menu(utilisateur, t) : [];
-  // Le menu reste sur une ligne : à côté du logo s'il y a la place, sinon sur sa propre ligne sous l'en-tête
+  // À partir de 768 px, le menu reste sur une ligne : à côté du logo s'il y a la place, sinon sur sa propre ligne sous l'en-tête
   const long = liens.length > 5;
 
   return (
     <div className="min-h-screen">
-      <header className="bg-navy-800 text-white">
+      <header className="relative bg-navy-800 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className={`flex shrink-0 items-center ${long ? "gap-5" : "gap-8"}`}>
             <div className="flex items-center gap-3">
@@ -75,28 +78,32 @@ export function AppLayout() {
               ))}
             </nav>
           </div>
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="hidden min-w-0 text-right text-sm sm:block" title={`${utilisateur?.prenom} ${utilisateur?.nom}`}>
+          <div className="flex min-w-0 items-center gap-1 md:gap-3">
+            <div className="hidden min-w-0 text-right text-sm md:block" title={`${utilisateur?.prenom} ${utilisateur?.nom}`}>
               <div className="truncate font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
               <div className="text-navy-100">{utilisateur && t(`roles.${utilisateur.role}`)}</div>
             </div>
             <Cloche />
-            <button onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
-                    className="rounded-lg px-2 py-1.5 text-sm font-semibold text-navy-100 transition hover:bg-white/10"
+            <button onClick={changerLangue}
+                    className="hidden rounded-lg px-2 py-1.5 text-sm font-semibold text-navy-100 transition hover:bg-white/10 md:block"
                     lang={i18n.language === "en" ? "fr" : "en"}>
               {i18n.language === "en" ? "FR" : "EN"}
             </button>
             <button onClick={quitter}
-                    className="shrink-0 whitespace-nowrap rounded-lg border border-white/30 px-3 py-1.5 text-sm transition hover:bg-white/10">
+                    className="hidden shrink-0 whitespace-nowrap rounded-lg border border-white/30 px-3 py-1.5 text-sm transition hover:bg-white/10 md:block">
               {t("app.deconnexion")}
             </button>
+            {utilisateur && (
+              <MenuMobile liens={liens} nom={`${utilisateur.prenom} ${utilisateur.nom}`} role={t(`roles.${utilisateur.role}`)}
+                          onLangue={changerLangue} onQuitter={quitter} />
+            )}
           </div>
         </div>
-        {/* Menu sur sa propre ligne (mobile, tablette) */}
-        <nav className={`mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6 ${long ? "xl:hidden" : "lg:hidden"}`}>
+        {/* Menu sur sa propre ligne : tablette, et téléphone s'il n'a que deux entrées (client) */}
+        <nav className={`mx-auto max-w-6xl gap-1 px-4 pb-2 sm:px-6 ${liens.length > 2 ? "hidden md:flex" : "flex"} ${long ? "xl:hidden" : "lg:hidden"}`}>
           {liens.map((m) => (
             <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
-                     className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${
+                     className={({ isActive }) => `flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm md:min-h-0 md:py-1.5 ${
                        isActive ? "bg-white/15" : "text-navy-100"
                      }`}>
               {m.libelle}

@@ -50,7 +50,7 @@ public class OffreService {
     /** Écart toléré entre la date demandée et la date proposée par le transporteur. */
     static final int JOURS_TOLERANCE = 7;
 
-    /** Onglets de « Mes offres ». */
+    /** Onglets de « Mes offres ». Une course acceptée passe dans AUTRES (« Terminées ») une fois clôturée. */
     public enum Onglet {
         EN_ATTENTE(EnumSet.of(StatutOffre.ENVOYEE)),
         ACCEPTEES(EnumSet.of(StatutOffre.ACCEPTEE)),
@@ -165,12 +165,23 @@ public class OffreService {
 
     @Transactional(readOnly = true)
     public PageDto<MonOffreDto> mesOffres(Long transporteurId, Onglet onglet, int page) {
-        Page<Offre> p = offres.findByTransporteurIdAndStatutIn(transporteurId, onglet.statuts,
-                PageRequest.of(Math.max(page, 0), 20, Sort.by("modifieeLe").descending()));
+        PageRequest demande = PageRequest.of(Math.max(page, 0), 20, Sort.by("modifieeLe").descending());
+        Page<Offre> p = switch (onglet) {
+            case EN_ATTENTE -> offres.findByTransporteurIdAndStatutIn(transporteurId, onglet.statuts, demande);
+            case ACCEPTEES -> offres.coursesNonCloturees(transporteurId, demande);
+            case AUTRES -> offres.terminees(transporteurId, onglet.statuts, demande);
+        };
         return new PageDto<>(p.getContent().stream().map(o -> new MonOffreDto(
                 versDto(o, true),
                 AnnonceDto.pourTransporteur(o.getAnnonce(), o.getStatut(), contactClient(o)))).toList(),
                 p.getNumber(), p.getSize(), p.getTotalElements(), p.getTotalPages());
+    }
+
+    /** Jours où un véhicule a déjà une course confirmée : sert à avertir, jamais à bloquer une nouvelle offre. */
+    @Transactional(readOnly = true)
+    public List<OccupationDto> occupations(Long transporteurId) {
+        return offres.occupations(transporteurId).stream()
+                .map(l -> new OccupationDto((Long) l[0], (LocalDate) l[1], (Long) l[2])).toList();
     }
 
     /** Offre du transporteur sur une annonce (pour la page de détail), avec le contact du client si elle est acceptée. */

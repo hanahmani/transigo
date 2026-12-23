@@ -185,7 +185,7 @@ Une inscription jamais vérifiée est supprimée après 24 h. Les routes métier
 ### Offres, portefeuille et notifications
 
 - Le client compare les offres (prix, date, véhicule, ancienneté et courses terminées du transporteur) et en confirme une : les autres sont refusées, les deux parties voient alors leurs numéros de téléphone.
-- Commission : `COMMISSION_TAUX` (en %, **0 par défaut** = offre de lancement). Elle est débitée du portefeuille du transporteur à la confirmation et rendue si le client annule. Sans paiement en ligne, l'admin enregistre les recharges dans *Soldes* (avec la référence du paiement).
+- Commission : `COMMISSION_TAUX` (en %, **0 par défaut** = offre de lancement ; 10 avec `mvn spring-boot:run`, voir `application-dev.yml`). Les textes de l'accueil, de l'inscription, du portefeuille et des conditions suivent le taux réel. Elle est débitée du portefeuille du transporteur à la confirmation et rendue si le client annule. Sans paiement en ligne, l'admin enregistre les recharges dans *Soldes* (avec la référence du paiement).
 - Une nouvelle annonce ne notifie que les transporteurs compatibles (activité, pays, charge ou places, types de véhicule souhaités).
 - Un visiteur peut remplir une demande sur `/publier` sans compte : elle est gardée dans l'onglet, puis publiée automatiquement après son inscription.
 - Coordonnées de l'éditeur (pages Contact, Confidentialité, Conditions) : `frontend/src/config/editeur.ts` ou variables `VITE_EDITEUR_*`. Les textes légaux (`frontend/src/contenu/legal.ts`) sont des modèles **à faire relire par un juriste**.

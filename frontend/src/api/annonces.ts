@@ -1,7 +1,7 @@
 import { api } from "./client";
 import type {
   Activite, Annonce, DetailsDemenagement, DetailsBus, DetailsMarchandise, DetailsRemorquage, FilInfo,
-  MonOffre, Offre, OngletAnnonces, OngletOffres, Page,
+  MonOffre, Occupation, Offre, OngletAnnonces, OngletOffres, Page,
 } from "../types";
 
 export interface LieuData {
@@ -71,6 +71,7 @@ export const offresApi = {
     api.get<Offre | "">(`/transporteur/annonces/${annonceId}/offre`).then((r) => (r.status === 204 || !r.data ? null : r.data)),
   mesOffres: (onglet: OngletOffres, page = 0) =>
     api.get<Page<MonOffre>>("/transporteur/offres", { params: { onglet, page } }).then((r) => r.data),
+  occupations: () => api.get<Occupation[]>("/transporteur/offres/occupations").then((r) => r.data),
   retirer: (id: number) => api.patch(`/transporteur/offres/${id}/retirer`),
   /** `departAnticipeConfirme` : le transporteur a accepté de commencer avant la date convenue. */
   demarrer: (id: number, departAnticipeConfirme: boolean) =>

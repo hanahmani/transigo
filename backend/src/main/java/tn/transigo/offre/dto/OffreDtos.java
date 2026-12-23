@@ -90,6 +90,10 @@ public final class OffreDtos {
         }
     }
 
+    /** Un véhicule déjà pris par une course confirmée ce jour-là. */
+    public record OccupationDto(Long vehiculeId, LocalDate date, Long annonceId) {
+    }
+
     /** « Mes offres » du transporteur : l'offre et l'annonce concernée. */
     public record MonOffreDto(OffreDto offre, AnnonceDto annonce) {
     }

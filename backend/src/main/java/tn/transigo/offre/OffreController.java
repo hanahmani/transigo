@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.transigo.commun.web.Courant;
 import tn.transigo.offre.OffreService.Onglet;
 import tn.transigo.offre.dto.OffreDtos.MonOffreDto;
+import tn.transigo.offre.dto.OffreDtos.OccupationDto;
 import tn.transigo.offre.dto.OffreDtos.OffreDto;
 import tn.transigo.offre.dto.OffreDtos.OffreRequest;
 import tn.transigo.transporteur.DossierDtos.PageDto;
@@ -47,6 +48,12 @@ public class OffreController {
                                           @RequestParam(defaultValue = "0") int page,
                                           @AuthenticationPrincipal UserDetails user) {
         return service.mesOffres(Courant.id(user), onglet, page);
+    }
+
+    @GetMapping("/api/transporteur/offres/occupations")
+    @PreAuthorize("hasRole('TRANSPORTEUR') and hasAuthority('COMPTE_ACTIF')")
+    public List<OccupationDto> occupations(@AuthenticationPrincipal UserDetails user) {
+        return service.occupations(Courant.id(user));
     }
 
     @PatchMapping("/api/transporteur/offres/{id}/retirer")

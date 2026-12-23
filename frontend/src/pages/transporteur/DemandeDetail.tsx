@@ -11,7 +11,7 @@ import { BadgeStatutAnnonce, BadgeStatutOffre, DetailsService, estSurPlace, form
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { bouton, boutonSecondaire, carte, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
-import type { Annonce, Offre, Vehicule } from "../../types";
+import type { Annonce, Occupation, Offre, Vehicule } from "../../types";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -205,7 +205,7 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
   onEnvoyer: (data: { prix: number; date: string; heure: string | null; vehiculeId: number; message: string }) => Promise<void>;
   onAnnuler?: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { libelle } = useLibelle();
   const { pays } = useReferentiel();
   // Même règle que le serveur : la devise du pays de départ
@@ -217,6 +217,11 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
   const [vehiculeId, setVehiculeId] = useState<number | null>(initiale?.vehicule.id ?? vehicules[0]?.id ?? null);
   const [message, setMessage] = useState(initiale?.message ?? "");
   const [envoi, setEnvoi] = useState(false);
+
+  // Avertissement seulement : plusieurs petits trajets peuvent tenir dans la même journée
+  const [occupations, setOccupations] = useState<Occupation[]>([]);
+  useEffect(() => { offresApi.occupations().then(setOccupations).catch(() => undefined); }, []);
+  const dejaPris = occupations.some((o) => o.vehiculeId === vehiculeId && o.date === date && o.annonceId !== annonce.id);
 
   useEffect(() => {
     if (vehiculeId == null && vehicules.length) setVehiculeId(vehicules[0].id);
@@ -273,6 +278,9 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
               {vehicules.map((v) => <option key={v.id} value={v.id}>{libelle(v.categorie)} · {v.immatriculation}</option>)}
             </select>
           </label>
+          <p role="status" className={dejaPris ? "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" : "sr-only"}>
+            {dejaPris && t("offres.transporteur.dejaPris", { date: formatJourCourt(date, i18n.language) })}
+          </p>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">{t("offres.transporteur.message")}</span>
             <textarea rows={3} maxLength={500} className={inputClass} value={message}

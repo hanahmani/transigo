@@ -17,7 +17,11 @@ export const ar: Traductions = {
     inscriptionTransporteur: "كن ناقلا",
     envoiEnCours: "جارٍ الإرسال…",
   },
-  offre: "عرض الإطلاق: تسجيل مجاني وعمولة 0٪ طوال فترة الإطلاق!",
+  offre: {
+    lancement: "عرض الإطلاق: تسجيل مجاني وعمولة 0٪ خلال فترة الإطلاق!",
+    commission: "تسجيل مجاني. عمولة {{taux}}٪ من السعر، تُقتطع فقط عند تأكيد العميل لعرض.",
+    neutre: "تسجيل مجاني.",
+  },
   etapes: {
     profil: "الملف الشخصي",
     identifiants: "بيانات الدخول",
@@ -168,6 +172,9 @@ export const ar: Traductions = {
     succes: "تم تغيير كلمة المرور. يمكنك الآن تسجيل الدخول.",
   },
   app: {
+    menu: "القائمة",
+    ouvrirMenu: "فتح القائمة",
+    fermerMenu: "إغلاق القائمة",
     tableauDeBord: "لوحة القيادة",
     maFlotte: "أسطولي",
     monDossier: "ملفي",
@@ -740,6 +747,7 @@ export const ar: Traductions = {
       retirer: "سحب",
       votreOffre: "عرضك",
       attente: "يقارن العميل العروض. سنعلمك بقراره.",
+      dejaPris: "لهذه المركبة رحلة مؤكدة بالفعل في {{date}}. يمكنك إرسال العرض إذا كانت الرحلتان ممكنتين.",
       aucunVehicule: "لا توجد مركبة متاحة تناسب هذا الطلب.",
       course: {
         CONFIRMEE: "تم تأكيد الرحلة",
@@ -885,7 +893,9 @@ export const ar: Traductions = {
     },
     transporteur: {
       titre: "هل أنت ناقل؟",
-      texte: "تلقَّ الطلبات التي تناسب أسطولك. 0٪ عمولة خلال الإطلاق.",
+      texte: "استقبل الطلبات المناسبة لأسطولك.",
+      lancement: "عمولة 0٪ خلال فترة الإطلاق.",
+      commission: "عمولة {{taux}}٪ على الرحلات المؤكدة.",
       bouton: "إنشاء حساب ناقل",
     },
   },

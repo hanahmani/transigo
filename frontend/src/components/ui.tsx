@@ -62,6 +62,19 @@ export function formatDate(iso: string | null) {
     : new Date(iso).toLocaleDateString("fr-TN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+/**
+ * Tableau de l'admin : sous 1024 px, chaque ligne devient une fiche et les actions restent visibles sans défilement.
+ * `cellule` et `intitule` : une information de la fiche et son nom (caché dans le tableau, qui a ses en-têtes).
+ */
+export const fiche = {
+  table: "block w-full text-left text-sm lg:table",
+  entete: "hidden bg-slate-50 text-slate-500 lg:table-header-group",
+  corps: "block divide-y divide-slate-100 lg:table-row-group",
+  ligne: "block p-4 lg:table-row",
+  cellule: "flex gap-3 py-1 lg:table-cell lg:px-4 lg:py-3",
+  intitule: "w-28 shrink-0 text-slate-500 lg:hidden",
+};
+
 /** « 12,5 » en français, « 12.5 » en anglais. */
 export function formatNombre(n: number, decimales = 2) {
   return n.toLocaleString(i18n.language, { maximumFractionDigits: decimales });

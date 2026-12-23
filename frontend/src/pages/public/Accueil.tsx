@@ -1,15 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { BadgeCheck, Globe2, HandCoins } from "lucide-react";
+import { cleTaux, useTauxCommission } from "../../api/referentiel";
 import { useAuth } from "../../auth/AuthContext";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { PublicLayout } from "../../components/PublicLayout";
+import { formatNombre } from "../../components/ui";
 import { ACTIVITES, accueil } from "../../types";
 
 /** Page d'accueil publique. Un utilisateur connecté est envoyé directement dans son espace. */
 export default function Accueil() {
   const { t } = useTranslation();
   const { utilisateur, chargement } = useAuth();
+  const taux = useTauxCommission();
   if (chargement) return null;
   if (utilisateur) return <Navigate to={accueil(utilisateur)} replace />;
 
@@ -87,7 +90,7 @@ export default function Accueil() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 rounded-2xl bg-brand-500 p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
             <p className="text-xl font-bold">{t("public.transporteur.titre")}</p>
-            <p className="mt-1 text-white/90">{t("public.transporteur.texte")}</p>
+            <p className="mt-1 text-white/90">{t("public.transporteur.texte")} {taux !== null && t(`public.transporteur.${cleTaux(taux)}`, { taux: formatNombre(taux) })}</p>
           </div>
           <Link to="/inscription/transporteur" className="shrink-0 rounded-xl bg-white px-5 py-3 text-center font-semibold text-brand-600 hover:bg-brand-50">
             {t("public.transporteur.bouton")}
@@ -113,7 +116,7 @@ function Trajet() {
       </svg>
       {[0, 1, 2].map((i) => (
         <div key={i} style={{ top: `${44 + i * 15}%`, insetInlineStart: `${36 + i * 6}%` }}
-             className="absolute w-44 rounded-xl bg-white px-3 py-2 text-xs text-slate-600 shadow-lg">
+             className="absolute w-36 rounded-xl bg-white sm:w-44 px-3 py-2 text-xs text-slate-600 shadow-lg">
           <span className="block h-2 w-16 rounded bg-slate-200" />
           <span className="mt-1.5 flex items-center justify-between">
             <span className="h-2 w-10 rounded bg-slate-100" />

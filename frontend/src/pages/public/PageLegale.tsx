@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
+import { useTauxCommission } from "../../api/referentiel";
 import { pageLegale } from "../../contenu/legal";
 import { PublicLayout } from "../../components/PublicLayout";
 
 export default function PageLegaleVue({ page }: { page: "confidentialite" | "conditions" }) {
   const { i18n } = useTranslation();
-  const contenu = pageLegale(page, i18n.language);
+  const contenu = pageLegale(page, i18n.language, useTauxCommission());
   return (
     <PublicLayout>
       <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
