@@ -5,7 +5,10 @@ import { ArrowDown, CalendarDays, ChevronRight, Route } from "lucide-react";
 import { useLibelle } from "../../api/referentiel";
 import { iconeActivite } from "../auth/AuthUI";
 import { Badge, carte, formatNombre, type Couleur } from "../ui";
+import { formatPrix, symboleDevise } from "../../utils/prix";
 import type { Annonce, StatutAnnonce, StatutOffre } from "../../types";
+
+export { formatPrix, symboleDevise };
 
 const couleurStatut: Record<StatutAnnonce, Couleur> = {
   BROUILLON: "gris",
@@ -31,15 +34,6 @@ const couleurOffre: Record<StatutOffre, Couleur> = {
 export function BadgeStatutOffre({ statut }: { statut: StatutOffre }) {
   const { t } = useTranslation();
   return <Badge couleur={couleurOffre[statut]}>{t(`offres.statuts.${statut}`)}</Badge>;
-}
-
-/** « DT », « € », ou le code de la devise. */
-export const symboleDevise = (devise: string) => ({ TND: "DT", EUR: "€" } as Record<string, string>)[devise] ?? devise;
-
-/** « 450 DT », « 1 200,50 € » selon la langue. */
-export function formatPrix(montant: number, devise: string, langue: string) {
-  const n = montant.toLocaleString(langue, { minimumFractionDigits: montant % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  return `${n} ${symboleDevise(devise)}`;
 }
 
 export function BadgeStatutAnnonce({ statut }: { statut: StatutAnnonce }) {

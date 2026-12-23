@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import i18n from "../i18n";
 import type { AuthResponse } from "../types";
+import { formatPrix } from "../utils/prix";
 
 /** Événement envoyé quand la session ne peut plus être renouvelée (le contexte déconnecte l'utilisateur). */
 export const SESSION_EXPIREE = "transigo:session-expiree";
@@ -101,13 +102,20 @@ export function erreursChamps(err: unknown): Record<string, string> {
   }));
 }
 
+/** Les nombres joints à une erreur sont des montants dans sa devise : { disponible: 20 } devient « 20 DT ». */
+function montants(details: Record<string, unknown> = {}): Record<string, unknown> {
+  const { devise } = details;
+  if (typeof devise !== "string") return details;
+  return Object.fromEntries(Object.entries(details).map(([k, v]) => [k, typeof v === "number" ? formatPrix(v, devise, i18n.language) : v]));
+}
+
 /** Transforme une erreur de l'API en message lisible pour l'utilisateur. */
 export function messageErreur(err: unknown): string {
   if (err instanceof AxiosError) {
     if (!err.response) return i18n.t("erreursApi.injoignable");
-    const data = err.response.data as { message?: string; code?: string; erreurs?: Record<string, string> } | undefined;
+    const data = err.response.data as { message?: string; code?: string; erreurs?: Record<string, string>; details?: Record<string, unknown> } | undefined;
     if (data?.erreurs) return Object.values(erreursChamps(err)).join(" · ");
-    if (data?.code && i18n.exists(`erreursApi.${data.code}`)) return i18n.t(`erreursApi.${data.code}`);
+    if (data?.code && i18n.exists(`erreursApi.${data.code}`)) return i18n.t(`erreursApi.${data.code}`, montants(data.details));
     if (data?.message) return data.message;
   }
   return i18n.t("erreursApi.inattendue");

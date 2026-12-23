@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.commun.exception.ApiException;
 import tn.transigo.notification.NotificationService;
 import tn.transigo.notification.TypeNotification;
+import tn.transigo.offre.OffreRepository;
 import tn.transigo.transporteur.DossierDtos.PageDto;
 import tn.transigo.utilisateur.Role;
 import tn.transigo.utilisateur.Utilisateur;
@@ -18,6 +19,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Solde prépayé des transporteurs. Une commission (taux en %, 0 pendant le lancement) est débitée
@@ -31,6 +33,13 @@ public class PortefeuilleService {
     public record PortefeuilleDto(String devise, BigDecimal solde) {
     }
 
+    /**
+     * {@code reserve} : commissions des offres en attente. {@code disponible} : solde moins réserve, ce qui reste
+     * pour de nouvelles offres (négatif si le solde a baissé depuis leur envoi).
+     */
+    public record SoldeDto(String devise, BigDecimal solde, BigDecimal reserve, BigDecimal disponible) {
+    }
+
     public record MouvementDto(Long id, String devise, TypeMouvement type, BigDecimal montant, BigDecimal soldeApres,
                                Long offreId, String reference, String motif, Instant creeLe) {
         static MouvementDto from(MouvementPortefeuille m) {
@@ -39,7 +48,7 @@ public class PortefeuilleService {
         }
     }
 
-    public record MonPortefeuilleDto(List<PortefeuilleDto> soldes, BigDecimal tauxCommission,
+    public record MonPortefeuilleDto(List<SoldeDto> soldes, BigDecimal tauxCommission,
                                      PageDto<MouvementDto> mouvements) {
     }
 
@@ -50,15 +59,18 @@ public class PortefeuilleService {
     private final MouvementRepository mouvements;
     private final UtilisateurRepository utilisateurs;
     private final NotificationService notifications;
+    private final OffreRepository offres;
     private final BigDecimal tauxCommission;
 
     public PortefeuilleService(PortefeuilleRepository portefeuilles, MouvementRepository mouvements,
                                UtilisateurRepository utilisateurs, NotificationService notifications,
+                               OffreRepository offres,
                                @Value("${app.commission.taux:0}") BigDecimal tauxCommission) {
         this.portefeuilles = portefeuilles;
         this.mouvements = mouvements;
         this.utilisateurs = utilisateurs;
         this.notifications = notifications;
+        this.offres = offres;
         this.tauxCommission = tauxCommission;
     }
 
@@ -75,21 +87,41 @@ public class PortefeuilleService {
         return prix.multiply(tauxPourcent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
-    @Transactional(readOnly = true)
-    public BigDecimal solde(Long transporteurId, String devise) {
-        return portefeuilles.findByTransporteurIdAndDevise(transporteurId, devise)
-                .map(Portefeuille::getSolde).orElse(BigDecimal.ZERO);
+    /**
+     * Avant d'envoyer ou de modifier une offre : le solde, moins les commissions des autres offres en attente dans la
+     * même devise, doit couvrir la commission de celle-ci. Rien n'est prélevé.
+     *
+     * <p>Le portefeuille est verrouillé AVANT toute lecture du solde et reste verrouillé jusqu'à l'enregistrement de
+     * l'offre : deux envois simultanés sur deux annonces ne peuvent pas compter deux fois le même argent.
+     * L'appelant doit être en READ_COMMITTED pour voir l'offre enregistrée pendant l'attente du verrou.
+     */
+    public void verifierCouverture(Long transporteurId, Long annonceId, BigDecimal prix, String devise) {
+        BigDecimal due = commission(prix);
+        if (due.signum() == 0) {
+            boolean negatif = portefeuilles.findByTransporteurIdAndDevise(transporteurId, devise)
+                    .map(p -> p.getSolde().signum() < 0).orElse(false);
+            if (negatif) {
+                throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "SOLDE_NEGATIF",
+                        "Votre solde est négatif : rechargez votre portefeuille pour envoyer de nouvelles offres");
+            }
+            return;
+        }
+        BigDecimal solde = verrouiller(transporteurId, devise).getSolde();
+        BigDecimal disponible = solde.subtract(reserve(offres.enAttente(transporteurId), devise, annonceId));
+        if (disponible.compareTo(due) < 0) {
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "SOLDE_INSUFFISANT",
+                    "Montant disponible insuffisant : " + disponible + " " + devise + " disponibles, " + due + " " + devise
+                            + " nécessaires pour la commission de cette offre",
+                    Map.of("devise", devise, "disponible", disponible, "necessaire", due));
+        }
     }
 
-    /** Avant d'envoyer une offre : le solde doit couvrir la commission qui serait due si elle est acceptée. */
-    @Transactional(readOnly = true)
-    public void verifierCouverture(Long transporteurId, BigDecimal prix, String devise) {
-        BigDecimal due = commission(prix);
-        if (due.signum() > 0 && solde(transporteurId, devise).compareTo(due) < 0) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "SOLDE_INSUFFISANT",
-                    "Solde insuffisant : rechargez votre portefeuille (" + due + " " + devise
-                            + " de commission si l'offre est acceptée)");
-        }
+    /** Total des commissions des offres en attente dans une devise, sans celle de {@code saufAnnonce} (peut être null). */
+    private BigDecimal reserve(List<Object[]> enAttente, String devise, Long saufAnnonce) {
+        return enAttente.stream()
+                .filter(l -> devise.equals(l[1]) && !l[0].equals(saufAnnonce))
+                .map(l -> commission((BigDecimal) l[2]))
+                .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
     /** À la confirmation d'une offre. Le solde peut devenir négatif ; aucune nouvelle offre tant qu'il l'est. */
@@ -112,8 +144,15 @@ public class PortefeuilleService {
 
     @Transactional(readOnly = true)
     public MonPortefeuilleDto monPortefeuille(Long transporteurId, int page) {
-        var soldes = portefeuilles.findByTransporteurIdOrderByDevise(transporteurId).stream()
-                .map(p -> new PortefeuilleDto(p.getDevise(), p.getSolde())).toList();
+        Map<String, BigDecimal> parDevise = new TreeMap<>();
+        portefeuilles.findByTransporteurIdOrderByDevise(transporteurId).forEach(p -> parDevise.put(p.getDevise(), p.getSolde()));
+        List<Object[]> enAttente = offres.enAttente(transporteurId);
+        // Une offre peut être en attente dans une devise qui n'a pas encore de portefeuille
+        enAttente.forEach(l -> parDevise.putIfAbsent((String) l[1], BigDecimal.ZERO.setScale(2)));
+        List<SoldeDto> soldes = parDevise.entrySet().stream().map(e -> {
+            BigDecimal reserve = reserve(enAttente, e.getKey(), null);
+            return new SoldeDto(e.getKey(), e.getValue(), reserve, e.getValue().subtract(reserve));
+        }).toList();
         var resultat = mouvements.findByPortefeuilleTransporteurIdOrderByCreeLeDesc(transporteurId,
                 PageRequest.of(Math.max(page, 0), 20));
         return new MonPortefeuilleDto(soldes, tauxCommission, new PageDto<>(

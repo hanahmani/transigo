@@ -21,7 +21,7 @@ export default function Portefeuille() {
   }, [page]);
 
   if (!donnees) return erreur ? <MessageErreur>{erreur}</MessageErreur> : <p className="text-slate-500">{t("app.chargement")}</p>;
-  const soldes = donnees.soldes.length ? donnees.soldes : [{ devise: "TND", solde: 0 }];
+  const soldes = donnees.soldes.length ? donnees.soldes : [{ devise: "TND", solde: 0, reserve: 0, disponible: 0 }];
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -35,6 +35,16 @@ export default function Portefeuille() {
           <div key={s.devise} className="rounded-xl bg-navy-800 p-5 text-white">
             <p className="flex items-center gap-2 text-sm text-navy-100"><Wallet size={16} aria-hidden="true" /> {t("portefeuille.solde")}</p>
             <p className={`mt-2 text-3xl font-bold ${s.solde < 0 ? "text-red-300" : ""}`}>{formatPrix(s.solde, s.devise, i18n.language)}</p>
+            <dl className="mt-4 space-y-1 border-t border-white/15 pt-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-navy-100">{t("portefeuille.reserve")}</dt>
+                <dd className="shrink-0">{formatPrix(s.reserve, s.devise, i18n.language)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 font-semibold">
+                <dt>{t("portefeuille.disponible")}</dt>
+                <dd className={`shrink-0 ${s.disponible < 0 ? "text-red-300" : ""}`}>{formatPrix(s.disponible, s.devise, i18n.language)}</dd>
+              </div>
+            </dl>
           </div>
         ))}
       </div>

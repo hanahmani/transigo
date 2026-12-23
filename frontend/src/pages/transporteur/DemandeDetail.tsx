@@ -4,13 +4,15 @@ import { Link, useParams } from "react-router-dom";
 import { Lock, Phone } from "lucide-react";
 import { filApi, offresApi } from "../../api/annonces";
 import { codeErreur, messageErreur } from "../../api/client";
+import { lireNombre } from "../../utils/nombre";
+import { commissionSur } from "../../utils/prix";
 import { useErreursChamps } from "../../utils/useErreursChamps";
 import { flotteApi } from "../../api/flotte";
-import { useLibelle, useReferentiel } from "../../api/referentiel";
+import { useLibelle, useReferentiel, useTauxCommission } from "../../api/referentiel";
 import { BadgeStatutAnnonce, BadgeStatutOffre, DetailsService, estSurPlace, formatJour, formatJourCourt, formatPrix, SuiviCourse, symboleDevise, Trajet } from "../../components/annonce/affichage";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
-import { bouton, boutonSecondaire, carte, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
+import { bouton, boutonSecondaire, carte, formatNombre, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
 import type { Annonce, Occupation, Offre, Vehicule } from "../../types";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -212,6 +214,9 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
   const devise = pays.find((p) => p.code === annonce.depart.pays)?.devise ?? "TND";
   const { erreurs, lire, signaler } = useErreursChamps();
   const [prix, setPrix] = useState(initiale ? String(initiale.prix) : "");
+  const taux = useTauxCommission();
+  const prixLu = lireNombre(prix, { min: 1, max: 1000000 }).valeur;
+  const commission = taux === null || prixLu === null ? null : commissionSur(prixLu, taux);
   const [date, setDate] = useState(initiale?.date ?? (annonce.date < iso(new Date()) ? iso(new Date()) : annonce.date));
   const [heure, setHeure] = useState(initiale?.heure?.slice(0, 5) ?? annonce.heure?.slice(0, 5) ?? "");
   const [vehiculeId, setVehiculeId] = useState<number | null>(initiale?.vehicule.id ?? vehicules[0]?.id ?? null);
@@ -259,6 +264,11 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
               <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center font-semibold text-slate-500">{symboleDevise(devise)}</span>
             </span>
             {erreurs.prix && <span role="alert" className="mt-1 block text-xs text-red-700">{erreurs.prix}</span>}
+            {commission !== null && (
+              <span className="mt-1 block text-sm font-medium text-navy-900">
+                {t("offres.transporteur.commissionEstimee", { montant: formatPrix(commission, devise, i18n.language), taux: formatNombre(taux!) })}
+              </span>
+            )}
             <span className="mt-1 block text-xs text-slate-500">{t("offres.transporteur.prixAide")}</span>
           </label>
           <div className="grid grid-cols-2 gap-3">

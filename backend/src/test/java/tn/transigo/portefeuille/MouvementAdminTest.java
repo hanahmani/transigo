@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tn.transigo.commun.exception.ApiException;
 import tn.transigo.notification.NotificationService;
+import tn.transigo.offre.OffreRepository;
 import tn.transigo.utilisateur.Role;
 import tn.transigo.utilisateur.Utilisateur;
 import tn.transigo.utilisateur.UtilisateurRepository;
@@ -38,7 +39,8 @@ class MouvementAdminTest {
         when(utilisateurs.findById(999L)).thenReturn(Optional.empty());
         when(portefeuilles.existsByTransporteurIdAndDevise(7L, "TND")).thenReturn(true);
         when(portefeuilles.verrouiller(7L, "TND")).thenReturn(Optional.of(portefeuille));
-        service = new PortefeuilleService(portefeuilles, mouvements, utilisateurs, mock(NotificationService.class), BigDecimal.ZERO);
+        service = new PortefeuilleService(portefeuilles, mouvements, utilisateurs, mock(NotificationService.class),
+                mock(OffreRepository.class), BigDecimal.ZERO);
     }
 
     private BigDecimal crediter(TypeMouvement type, String montant, String motif, String confirme) {

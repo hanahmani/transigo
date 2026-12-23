@@ -401,7 +401,8 @@ export interface Mouvement {
 }
 
 export interface MonPortefeuille {
-  soldes: { devise: string; solde: number }[];
+  /** `reserve` : commissions des offres en attente ; `disponible` : solde moins réserve. */
+  soldes: { devise: string; solde: number; reserve: number; disponible: number }[];
   tauxCommission: number;
   mouvements: Page<Mouvement>;
 }

@@ -60,6 +60,8 @@ class ParcoursCourseTest {
     private final Compatibilite compatibilite = mock(Compatibilite.class);
     private final Map<Long, Portefeuille> soldes = new HashMap<>();
     private final List<MouvementPortefeuille> enregistres = new ArrayList<>();
+    /** Offres en attente d'Ali sur d'autres annonces : annonce, devise, prix. */
+    private final List<Object[]> autresEnAttente = new ArrayList<>();
     private final Annonce annonce = spy(new Annonce());
     private Offre offreAli;
     private Offre offreSociete;
@@ -95,6 +97,13 @@ class ParcoursCourseTest {
                 toutes.stream().filter(o -> o.getStatut() == i.getArgument(1)).toList());
         when(offres.findByAnnonceIdAndStatutInOrderByPrixAsc(eq(41L), any())).thenAnswer(i ->
                 toutes.stream().filter(o -> ((Collection<?>) i.getArgument(1)).contains(o.getStatut())).toList());
+
+        when(offres.enAttente(anyLong())).thenAnswer(i -> {
+            List<Object[]> lignes = new ArrayList<>(autresEnAttente);
+            toutes.stream().filter(o -> o.getStatut() == StatutOffre.ENVOYEE && o.getTransporteur().getId().equals(i.getArgument(0)))
+                    .forEach(o -> lignes.add(new Object[]{41L, o.getDevise(), o.getPrix()}));
+            return lignes;
+        });
 
         when(portefeuilles.existsByTransporteurIdAndDevise(anyLong(), anyString())).thenReturn(true);
         when(portefeuilles.verrouiller(anyLong(), anyString())).thenAnswer(i -> Optional.of(portefeuille(i.getArgument(0))));
@@ -153,7 +162,7 @@ class ParcoursCourseTest {
     private OffreService le(String instant, String taux) {
         Clock horloge = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
         PortefeuilleService portefeuille = new PortefeuilleService(portefeuilles, mouvements, mock(UtilisateurRepository.class),
-                notifications, new BigDecimal(taux));
+                notifications, offres, new BigDecimal(taux));
         PaysRepository pays = mock(PaysRepository.class);
         when(pays.findById(any())).thenReturn(Optional.empty()); // devise par défaut : TND
         return new OffreService(offres, annonces, mock(UtilisateurRepository.class), profils, pays, compatibilite,
@@ -244,11 +253,15 @@ class ParcoursCourseTest {
     // ---------- Commission ----------
 
     private void envoyer(OffreService service) {
+        envoyer(service, "400");
+    }
+
+    private void envoyer(OffreService service, String prix) {
         Vehicule v = offreAli.getVehicule();
         when(compatibilite.de(ALI)).thenReturn(new Compatibilite.Capacites(Set.of(Activite.BUS), Set.of("TN"), 0, 60, Set.of(), List.of(v)));
         annonce.setDetails(new tn.transigo.annonce.DetailsAnnonce(null, null, null, null));
         annonce.setArrivee(annonce.getDepart());
-        service.envoyer(41L, new OffreRequest(new BigDecimal("400"), LocalDate.of(2026, 12, 26), null, v.getId(), null), ALI);
+        service.envoyer(41L, new OffreRequest(new BigDecimal(prix), LocalDate.of(2026, 12, 26), null, v.getId(), null), ALI);
     }
 
     @Test
@@ -403,6 +416,89 @@ class ParcoursCourseTest {
         assertEquals(new BigDecimal("100.00"), portefeuille(ALI).getSolde());
         assertEquals(List.of(TypeMouvement.COMMISSION, TypeMouvement.REMBOURSEMENT),
                 enregistres.stream().map(MouvementPortefeuille::getType).toList());
+    }
+
+    // ---------- Montant réservé par les offres en attente ----------
+
+    /** Cas signalé : 100 DT, une offre en attente à 800 DT (commission 80), puis une autre à 500 DT (commission 50). */
+    @Test
+    void lesAutresOffresEnAttenteReserventLeurCommission() {
+        autresEnAttente.add(new Object[]{42L, "TND", new BigDecimal("800.00")});
+        ApiException e = refuse("SOLDE_INSUFFISANT", () -> envoyer(le(VEILLE, "10"), "500"));
+        assertEquals(Map.of("devise", "TND", "disponible", new BigDecimal("20.00"), "necessaire", new BigDecimal("50.00")), e.getDetails());
+        assertEquals(new BigDecimal("400.00"), offreAli.getPrix());      // l'offre n'a pas été modifiée
+        envoyer(le(VEILLE, "10"), "200");                                // exactement les 20 DT restants
+        assertTrue(enregistres.isEmpty());                               // toujours aucun prélèvement
+
+        autresEnAttente.clear();                                         // retirée, refusée ou expirée : montant libéré
+        assertDoesNotThrow(() -> envoyer(le(VEILLE, "10"), "500"));
+    }
+
+    @Test
+    void modifierUneOffreNeComptePasSonAncienneCommission() {
+        assertEquals(StatutOffre.ENVOYEE, offreAli.getStatut());         // déjà 400 DT en attente, soit 40 DT réservés
+        assertDoesNotThrow(() -> envoyer(le(VEILLE, "10"), "1000"));     // 100 DT de commission pour 100 DT de solde
+        refuse("SOLDE_INSUFFISANT", () -> envoyer(le(VEILLE, "10"), "1000.10"));
+    }
+
+    @Test
+    void uneOffreDansUneAutreDeviseNeReserveRien() {
+        autresEnAttente.add(new Object[]{42L, "EUR", new BigDecimal("800.00")});
+        assertDoesNotThrow(() -> envoyer(le(VEILLE, "10"), "1000"));
+    }
+
+    @Test
+    void uneOffreRetireeOuRefuseeLibereSonMontant() {
+        OffreService service = le(VEILLE, "10");
+        assertEquals(new BigDecimal("40.00"), soldeAli("10").reserve());
+        service.retirer(70L, ALI);
+        assertEquals(new BigDecimal("0.00"), soldeAli("10").reserve());
+        offreAli.setStatut(StatutOffre.ENVOYEE);
+        service.accepter(80L, CLIENT);                                   // une autre offre est choisie
+        assertEquals(new BigDecimal("100.00"), soldeAli("10").disponible());
+    }
+
+    @Test
+    void lePortefeuilleMontreSoldeReserveEtDisponible() {
+        autresEnAttente.add(new Object[]{42L, "TND", new BigDecimal("300.00")});
+        PortefeuilleService.SoldeDto s = soldeAli("10");
+        assertEquals(List.of(new BigDecimal("100.00"), new BigDecimal("70.00"), new BigDecimal("30.00")),
+                List.of(s.solde(), s.reserve(), s.disponible()));
+        le(VEILLE, "10").accepter(70L, CLIENT);                          // la réserve devient un prélèvement
+        s = soldeAli("10");
+        assertEquals(List.of(new BigDecimal("60.00"), new BigDecimal("30.00"), new BigDecimal("30.00")),
+                List.of(s.solde(), s.reserve(), s.disponible()));
+    }
+
+    /** Deux envois simultanés : le solde n'est jamais lu avant le verrou, ni les offres en attente. */
+    @Test
+    void lePortefeuilleEstVerrouilleAvantLeCalcul() {
+        envoyer(le(VEILLE, "10"));
+        verify(portefeuilles, never()).findByTransporteurIdAndDevise(any(), any());
+        var ordre = inOrder(portefeuilles, offres);
+        ordre.verify(portefeuilles).verrouiller(ALI, "TND");
+        ordre.verify(offres).enAttente(ALI);
+        ordre.verify(offres).save(any());
+    }
+
+    /** Règle actuelle, en attente de décision : un ajustement après l'envoi n'empêche jamais le client de confirmer. */
+    @Test
+    void unSoldeDevenuInsuffisantNeBloquePasLeClient() {
+        envoyer(le(VEILLE, "10"));
+        solde(ALI, "10.00");
+        le(VEILLE, "10").accepter(70L, CLIENT);
+        assertEquals(StatutAnnonce.CONFIRMEE, annonce.getStatut());
+        assertEquals(new BigDecimal("-30.00"), portefeuille(ALI).getSolde());
+    }
+
+    @SuppressWarnings("unchecked")
+    private PortefeuilleService.SoldeDto soldeAli(String taux) {
+        Page<MouvementPortefeuille> vide = mock(Page.class);
+        when(vide.getContent()).thenReturn(List.of());
+        when(mouvements.findByPortefeuilleTransporteurIdOrderByCreeLeDesc(eq(ALI), any())).thenReturn(vide);
+        when(portefeuilles.findByTransporteurIdOrderByDevise(ALI)).thenReturn(List.of(portefeuille(ALI)));
+        return new PortefeuilleService(portefeuilles, mouvements, mock(UtilisateurRepository.class), notifications, offres,
+                new BigDecimal(taux)).monPortefeuille(ALI, 0).soldes().get(0);
     }
 
     /** PROBLÈME CONNU : le taux lu à la confirmation est appliqué, contrairement aux conditions d'utilisation (« Tarifs »). */

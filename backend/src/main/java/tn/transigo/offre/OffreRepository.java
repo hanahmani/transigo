@@ -42,6 +42,11 @@ public interface OffreRepository extends JpaRepository<Offre, Long> {
             + "or (o.statut = tn.transigo.offre.StatutOffre.ACCEPTEE and o.annonce.statut = tn.transigo.annonce.StatutAnnonce.CLOTUREE))")
     Page<Offre> terminees(@Param("t") Long transporteurId, @Param("statuts") Collection<StatutOffre> statuts, Pageable pageable);
 
+    /** Annonce, devise et prix des offres en attente d'un transporteur : leur commission est réservée sur son solde. */
+    @Query("select o.annonce.id, o.devise, o.prix from Offre o where o.transporteur.id = :t "
+            + "and o.statut = tn.transigo.offre.StatutOffre.ENVOYEE")
+    List<Object[]> enAttente(@Param("t") Long transporteurId);
+
     /** Véhicule, date et annonce des courses confirmées ou en cours d'un transporteur. */
     @Query("select o.vehicule.id, o.dateProposee, o.annonce.id from Offre o where o.transporteur.id = :t "
             + "and o.statut = tn.transigo.offre.StatutOffre.ACCEPTEE and o.annonce.statut in "

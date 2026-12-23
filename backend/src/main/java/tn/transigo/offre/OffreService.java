@@ -110,11 +110,7 @@ public class OffreService {
 
         String devise = pays.findById(a.getDepart().getPays()).map(p -> p.getDevise()).orElse("TND");
         BigDecimal prix = req.prix().setScale(2, RoundingMode.HALF_UP);
-        if (portefeuille.solde(transporteurId, devise).signum() < 0) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "SOLDE_NEGATIF",
-                    "Votre solde est négatif : rechargez votre portefeuille pour envoyer de nouvelles offres");
-        }
-        portefeuille.verifierCouverture(transporteurId, prix, devise);
+        portefeuille.verifierCouverture(transporteurId, annonceId, prix, devise);
 
         Offre o = offres.findByAnnonceIdAndTransporteurId(annonceId, transporteurId).orElse(null);
         boolean nouvelle = o == null || o.getStatut() != StatutOffre.ENVOYEE;
