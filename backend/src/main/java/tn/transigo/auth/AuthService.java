@@ -66,6 +66,8 @@ public class AuthService {
         return switch (u.getStatut()) {
             case EN_ATTENTE_OTP -> throw new ApiException(HttpStatus.FORBIDDEN, "TELEPHONE_NON_VERIFIE",
                     "Votre numéro n'est pas encore vérifié. Terminez votre inscription avec le code reçu par SMS.");
+            case SUPPRIME -> throw new ApiException(HttpStatus.UNAUTHORIZED, "IDENTIFIANTS_INVALIDES",
+                    "Identifiants incorrects");
             case SUSPENDU -> throw new ApiException(HttpStatus.FORBIDDEN, "COMPTE_SUSPENDU",
                     "Votre compte est suspendu. Contactez le support Transigo.");
             default -> ouvrirSession(u, null);

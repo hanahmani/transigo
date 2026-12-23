@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { filApi } from "../api/annonces";
 import { flotteApi } from "../api/flotte";
 import { useAuth } from "../auth/AuthContext";
 import { CarteIndicateur } from "../components/AppLayout";
@@ -16,9 +17,11 @@ export default function TransporteurDashboard() {
   const { t } = useTranslation();
   const { utilisateur } = useAuth();
   const [vehicules, setVehicules] = useState<Vehicule[] | null>(null);
+  const [demandes, setDemandes] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     flotteApi.mesVehicules().then(setVehicules).catch(() => setVehicules([]));
+    filApi.lister({}).then((p) => setDemandes(p.total)).catch(() => setDemandes(undefined));
   }, []);
 
   // Documents expirés, refusés ou qui expirent dans les 30 jours
@@ -41,7 +44,9 @@ export default function TransporteurDashboard() {
                          note={t("flotte.indicateurs.vehiculesNote")} />
         <CarteIndicateur titre={t("flotte.indicateurs.utilisables")} valeur={vehicules?.filter((v) => v.utilisable).length}
                          note={t("flotte.indicateurs.utilisablesNote")} />
-        <CarteIndicateur titre={t("app.demandes")} note={t("app.demandesNote")} />
+        <Link to="/transporteur/demandes" className="block rounded-xl transition hover:ring-2 hover:ring-navy-200">
+          <CarteIndicateur titre={t("app.demandes")} valeur={demandes} note={t("app.demandesNote")} />
+        </Link>
         <CarteIndicateur titre={t("app.offres")} note={t("app.offresNote")} />
       </div>
 

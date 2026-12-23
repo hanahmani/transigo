@@ -34,6 +34,10 @@ app:
   stockage:
     # Dossier des fichiers envoyés (documents des transporteurs, plus tard des véhicules)
     dossier: ${STOCKAGE_DOSSIER:./uploads}
+  commission:
+    # Commission prélevée sur le solde du transporteur quand le client confirme son offre, en % du prix.
+    # 0 pendant l'offre de lancement (« 0 % de commission »).
+    taux: ${COMMISSION_TAUX:0}
   admin:
     # Compte administrateur créé au premier démarrage s'il n'existe aucun admin
     email: ${ADMIN_EMAIL:admin@transigo.tn}

@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Cloche } from "./Notifications";
 import { useAuth } from "../auth/AuthContext";
 import { libelleRole, type Utilisateur } from "../types";
 
@@ -10,13 +12,28 @@ function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
     return [
       { to: "/admin", libelle: "Transporteurs" },
       { to: "/admin/documents", libelle: "Documents" },
+      { to: "/admin/annonces", libelle: "Annonces" },
+      { to: "/admin/soldes", libelle: "Soldes" },
+      { to: "/admin/support", libelle: "Support" },
     ];
-  if (u.role === "CLIENT") return [{ to: "/client", libelle: t("app.tableauDeBord") }];
+  if (u.role === "CLIENT")
+    return [
+      { to: "/client", libelle: t("app.tableauDeBord") },
+      { to: "/client/annonces", libelle: t("annonces.mes.titre") },
+    ];
   const flotte = [
     { to: "/transporteur/vehicules", libelle: t("app.maFlotte") },
     { to: "/transporteur/dossier", libelle: t("app.monDossier") },
   ];
-  return u.statut === "ACTIF" ? [{ to: "/transporteur", libelle: t("app.tableauDeBord") }, ...flotte] : flotte.reverse();
+  return u.statut === "ACTIF"
+    ? [
+        { to: "/transporteur", libelle: t("app.tableauDeBord") },
+        { to: "/transporteur/demandes", libelle: t("annonces.fil.titre") },
+        { to: "/transporteur/offres", libelle: t("offres.mes.titre") },
+        { to: "/transporteur/portefeuille", libelle: t("portefeuille.titre") },
+        ...flotte,
+      ]
+    : flotte.reverse();
 }
 
 /** En-tête commun aux espaces connectés. */
@@ -45,7 +62,7 @@ export function AppLayout() {
             </div>
             <nav className="hidden gap-1 md:flex">
               {liens.map((m) => (
-                <NavLink key={m.to} to={m.to} end
+                <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
                          className={({ isActive }) => `rounded-lg px-3 py-1.5 text-sm transition ${
                            isActive ? "bg-white/15 font-semibold" : "text-navy-100 hover:bg-white/10"
                          }`}>
@@ -59,6 +76,7 @@ export function AppLayout() {
               <div className="font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
               <div className="text-navy-100">{utilisateur && libelleRole[utilisateur.role]}</div>
             </div>
+            <Cloche />
             <button onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
                     className="rounded-lg px-2 py-1.5 text-sm font-semibold text-navy-100 transition hover:bg-white/10"
                     lang={i18n.language === "en" ? "fr" : "en"}>
@@ -73,7 +91,7 @@ export function AppLayout() {
         {/* Menu mobile */}
         <nav className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
           {liens.map((m) => (
-            <NavLink key={m.to} to={m.to} end
+            <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
                      className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${
                        isActive ? "bg-white/15" : "text-navy-100"
                      }`}>
@@ -83,8 +101,16 @@ export function AppLayout() {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <Outlet />
+        <Suspense fallback={<p className="text-slate-500">{t("app.chargement")}</p>}>
+          <Outlet />
+        </Suspense>
       </main>
+      <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-xs text-slate-400 sm:px-6">
+        <Link to="/contact" className="hover:text-navy-700">{t("public.nav.contact")}</Link>
+        <Link to="/conditions" className="hover:text-navy-700">{t("public.pied.conditions")}</Link>
+        <Link to="/confidentialite" className="hover:text-navy-700">{t("public.pied.confidentialite")}</Link>
+        <Link to="/suppression-compte" className="hover:text-navy-700">{t("public.pied.suppression")}</Link>
+      </footer>
     </div>
   );
 }

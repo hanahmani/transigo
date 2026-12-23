@@ -25,7 +25,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String[] ROUTES_PUBLIQUES = {
-            "/api/auth/**", "/api/referentiel/**",
+            "/api/auth/**", "/api/referentiel/**", "/api/public/**",
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
     };
 
@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(ROUTES_PUBLIQUES).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/transporteur/**").hasRole("TRANSPORTEUR")
+                        .requestMatchers("/api/client/**").hasRole("CLIENT")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> ecrireErreur(res, HttpStatus.UNAUTHORIZED, "Authentification requise"))

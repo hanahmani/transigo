@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Check, CircleUserRound, Info, Lock, Mail, PartyPopper, ShieldCheck, UserRound } from "lucide-react";
 import { authApi, telephoneE164, valide } from "../../api/auth";
 import { useReferentiel } from "../../api/referentiel";
@@ -70,9 +70,19 @@ export default function InscriptionClient() {
     }
   }
 
+  // Arrivée depuis une demande préparée sans compte : elle sera publiée dès la fin de l'inscription
+  const [params] = useSearchParams();
+  const suiteAnnonce = params.get("suite") === "annonce";
+
   return (
     <AuthLayout titre={t("inscriptionClient.titre")} etapes={etapes} courant={etape} icone={CircleUserRound}
                 iconesEtapes={[UserRound, Lock, BadgeCheck, PartyPopper]}>
+      {suiteAnnonce && etape < 3 && (
+        <p className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+          {t("annonces.nouvelle.inscriptionPourPublier")}{" "}
+          <Link to="/connexion" className="font-semibold underline">{t("annonces.nouvelle.dejaUnCompte")}</Link>
+        </p>
+      )}
       {etape === 0 && (
         <form onSubmit={etapeProfil} className="space-y-5">
           <TitreEtape titre={t("inscriptionClient.profilTitre")} />

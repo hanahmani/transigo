@@ -24,12 +24,14 @@ public class DocumentService {
     private final DocumentVehiculeRepository repository;
     private final StockageService stockage;
     private final ProfilTransporteurRepository profils;
+    private final tn.transigo.notification.NotificationService notifications;
 
     public DocumentService(DocumentVehiculeRepository repository, StockageService stockage,
-                           ProfilTransporteurRepository profils) {
+                           ProfilTransporteurRepository profils, tn.transigo.notification.NotificationService notifications) {
         this.repository = repository;
         this.stockage = stockage;
         this.profils = profils;
+        this.notifications = notifications;
     }
 
     public record Fichier(Resource ressource, String contentType, String nom) {
@@ -62,6 +64,7 @@ public class DocumentService {
         DocumentVehicule doc = trouver(id);
         doc.setStatut(StatutDocument.VALIDE);
         doc.setMotifRefus(null);
+        notifier(doc, tn.transigo.notification.TypeNotification.DOCUMENT_VEHICULE_VALIDE, null);
         return DocumentDto.from(doc, LocalDate.now());
     }
 
@@ -69,7 +72,17 @@ public class DocumentService {
         DocumentVehicule doc = trouver(id);
         doc.setStatut(StatutDocument.REFUSE);
         doc.setMotifRefus(motif.trim());
+        notifier(doc, tn.transigo.notification.TypeNotification.DOCUMENT_VEHICULE_REFUSE, motif.trim());
         return DocumentDto.from(doc, LocalDate.now());
+    }
+
+    private void notifier(DocumentVehicule doc, tn.transigo.notification.TypeNotification type, String motif) {
+        var v = doc.getVehicule();
+        var donnees = new java.util.HashMap<String, String>();
+        donnees.put("document", doc.getType().name());
+        donnees.put("immatriculation", v.getImmatriculation());
+        if (motif != null) donnees.put("motif", motif);
+        notifications.notifier(v.getTransporteur().getId(), type, donnees, "/transporteur/vehicules/" + v.getId());
     }
 
     private DocumentVehicule trouver(Long id) {

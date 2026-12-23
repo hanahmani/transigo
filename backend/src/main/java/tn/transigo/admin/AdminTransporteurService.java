@@ -37,9 +37,12 @@ public class AdminTransporteurService {
     private final ProfilTransporteurRepository profils;
     private final DocumentTransporteurRepository documents;
     private final DossierService dossierService;
+    private final tn.transigo.notification.NotificationService notifications;
 
     public AdminTransporteurService(UtilisateurRepository utilisateurs, ProfilTransporteurRepository profils,
-                                    DocumentTransporteurRepository documents, DossierService dossierService) {
+                                    DocumentTransporteurRepository documents, DossierService dossierService,
+                                    tn.transigo.notification.NotificationService notifications) {
+        this.notifications = notifications;
         this.utilisateurs = utilisateurs;
         this.profils = profils;
         this.documents = documents;
@@ -88,6 +91,7 @@ public class AdminTransporteurService {
         u.setStatut(StatutCompte.ACTIF);
         p.setMotifRefus(null);
         p.setValideLe(Instant.now());
+        notifications.notifier(id, tn.transigo.notification.TypeNotification.COMPTE_VALIDE, java.util.Map.of(), "/transporteur");
         return dossierService.dossier(id);
     }
 
@@ -101,6 +105,8 @@ public class AdminTransporteurService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil transporteur introuvable"));
         u.setStatut(StatutCompte.REFUSE);
         p.setMotifRefus(motif.trim());
+        notifications.notifier(id, tn.transigo.notification.TypeNotification.COMPTE_REFUSE,
+                java.util.Map.of("motif", motif.trim()), "/transporteur/dossier");
         return dossierService.dossier(id);
     }
 

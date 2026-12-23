@@ -1,0 +1,43 @@
+-- Étape 4 : annonces (demandes de transport) des clients.
+-- Une table commune ; les informations propres à chaque service sont dans `details` (JSON validé par l'application).
+-- Les champs utilisés pour filtrer le fil des transporteurs (poids, places) sont aussi en colonnes, avec des index.
+
+CREATE TABLE annonce (
+    id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+    client_id         BIGINT        NOT NULL,
+    activite          VARCHAR(20)   NOT NULL,
+    statut            VARCHAR(20)   NOT NULL,
+    date_transport    DATE          NOT NULL,
+    heure             TIME          NULL,
+    date_retour       DATE          NULL,
+    heure_retour      TIME          NULL,
+    depart_adresse    VARCHAR(255)  NOT NULL,
+    depart_pays       CHAR(2)       NOT NULL,
+    depart_lat        DECIMAL(9, 6) NOT NULL,
+    depart_lng        DECIMAL(9, 6) NOT NULL,
+    arrivee_adresse   VARCHAR(255)  NOT NULL,
+    arrivee_pays      CHAR(2)       NOT NULL,
+    arrivee_lat       DECIMAL(9, 6) NOT NULL,
+    arrivee_lng       DECIMAL(9, 6) NOT NULL,
+    distance_km       DECIMAL(7, 1) NOT NULL,
+    duree_min         INT           NULL,
+    distance_estimee  BOOLEAN       NOT NULL DEFAULT FALSE,
+    categorie_id      BIGINT        NULL,
+    poids_kg          INT           NULL,
+    nb_places         INT           NULL,
+    details           JSON          NOT NULL,
+    commentaire       VARCHAR(1000) NULL,
+    cree_le           DATETIME(6)   NOT NULL,
+    publiee_le        DATETIME(6)   NULL,
+    annulee_le        DATETIME(6)   NULL,
+    CONSTRAINT fk_annonce_client    FOREIGN KEY (client_id)    REFERENCES utilisateur (id),
+    CONSTRAINT fk_annonce_categorie FOREIGN KEY (categorie_id) REFERENCES categorie_vehicule (id),
+    CONSTRAINT fk_annonce_depart    FOREIGN KEY (depart_pays)  REFERENCES pays (code),
+    CONSTRAINT fk_annonce_arrivee   FOREIGN KEY (arrivee_pays) REFERENCES pays (code),
+    CONSTRAINT chk_annonce_activite CHECK (activite IN ('MARCHANDISE', 'DEMENAGEMENT', 'REMORQUAGE', 'BUS')),
+    CONSTRAINT chk_annonce_statut   CHECK (statut IN ('BROUILLON', 'PUBLIEE', 'OFFRES_RECUES', 'CONFIRMEE', 'EN_COURS',
+                                                      'LIVREE', 'CLOTUREE', 'ANNULEE', 'EXPIREE')),
+    CONSTRAINT chk_annonce_distance CHECK (distance_km >= 0),
+    INDEX idx_annonce_fil    (statut, date_transport, activite),
+    INDEX idx_annonce_client (client_id, statut, date_transport)
+);

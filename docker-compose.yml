@@ -44,6 +44,7 @@ services:
       CORS_ORIGINS: http://localhost:5173
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
       SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-console}
+      COMMISSION_TAUX: ${COMMISSION_TAUX:-0}
       STOCKAGE_DOSSIER: /app/uploads
     volumes:
       - uploads_data:/app/uploads

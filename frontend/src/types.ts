@@ -229,3 +229,185 @@ export const documentsRequis: { type: TypeDocument; expiration: boolean }[] = [
   { type: "ASSURANCE", expiration: true },
   { type: "CONTROLE_TECHNIQUE", expiration: true },
 ];
+
+// ---------- Annonces (demandes de transport) ----------
+
+export type StatutAnnonce =
+  | "BROUILLON" | "PUBLIEE" | "OFFRES_RECUES" | "CONFIRMEE" | "EN_COURS" | "LIVREE" | "CLOTUREE" | "ANNULEE" | "EXPIREE";
+export type OngletAnnonces = "OUVERTES" | "CONFIRMEES" | "TERMINEES" | "ARCHIVEES";
+
+/** Listes fermées des formulaires (mêmes valeurs que tn.transigo.annonce.Listes). Libellés : annonces.listes.* */
+export const LISTES = {
+  nature: ["COLIS_PALETTES", "ALIMENTAIRE", "MATERIAUX_CONSTRUCTION", "PRODUITS_CHIMIQUES", "PIECES_RECHANGE",
+    "MARCHANDISE_GENERALE", "REFRIGEREE", "DANGEREUSE_ADR", "GRANDE_VALEUR", "VRAC_SOLIDE", "VRAC_LIQUIDE"],
+  conditionnement: ["PALETTES", "CARTONS", "SACS", "FUTS_BIDONS", "VRAC", "PIECES_UNITAIRES", "AUTRE"],
+  optionMarchandise: ["HAYON", "QUAI_CHARGEMENT", "CHARIOT_ELEVATEUR", "PALETTISE", "FRAGILE", "ADR", "TEMPERATURE_DIRIGEE"],
+  biens: ["QUELQUES_MEUBLES", "STUDIO", "DEUX_PIECES", "TROIS_PIECES", "QUATRE_PIECES_PLUS", "MAISON", "BUREAU"],
+  contenu: ["CARTONS_EFFETS", "MEUBLES", "ELECTROMENAGER", "MATERIEL_BUREAU", "FRAGILE_OEUVRES"],
+  optionDemenagement: ["PORTEURS", "MONTE_MEUBLE", "DEMONTAGE_REMONTAGE", "CARTONS_EMBALLAGE", "OBJETS_LOURDS_FRAGILES"],
+  serviceRemorquage: ["REMORQUAGE", "DEPANNAGE_SUR_PLACE", "TRANSPORT_VEHICULE"],
+  vehiculeRemorque: ["VOITURE", "SUV_4X4", "UTILITAIRE", "MOTO", "CAMPING_CAR", "POIDS_LOURD",
+    "TRACTEUR_AGRICOLE", "ENGIN_BTP", "CHARIOT_ELEVATEUR", "GROUPE_ELECTROGENE", "NACELLE"],
+  contrainte: ["PLATEAU_INTEGRAL", "ROUES_BLOQUEES_SANS_CLE", "SOUS_SOL", "ACCIDENTE"],
+  voyage: ["TRANSFERT", "NAVETTE_URBAINE", "INTERURBAIN", "EXCURSION", "EVENEMENT", "VOYAGE_ORGANISE",
+    "PERSONNEL_ENTREPRISE", "TRANSPORT_SCOLAIRE", "AUTRE"],
+  optionBus: ["ATTENTE_SUR_PLACE", "BAGAGES_VOLUMINEUX", "CLIMATISATION", "CHAUFFAGE", "WIFI_MULTIMEDIA", "ACCES_PMR", "SORTIE_SCOLAIRE"],
+} as const;
+export type Liste = keyof typeof LISTES;
+export type ValeurListe<L extends Liste> = (typeof LISTES)[L][number];
+
+export interface DetailsMarchandise {
+  nature: ValeurListe<"nature">;
+  conditionnement: ValeurListe<"conditionnement">;
+  poidsKg: number;
+  volumeM3: number | null;
+  quantite: number | null;
+  options: ValeurListe<"optionMarchandise">[];
+}
+export interface DetailsDemenagement {
+  biens: ValeurListe<"biens">;
+  etageDepart: number;
+  ascenseurDepart: boolean;
+  etageArrivee: number;
+  ascenseurArrivee: boolean;
+  volumeM3: number | null;
+  contenu: ValeurListe<"contenu">[] | null;
+  options: ValeurListe<"optionDemenagement">[];
+}
+export interface DetailsRemorquage {
+  service: ValeurListe<"serviceRemorquage">;
+  vehicule: ValeurListe<"vehiculeRemorque">;
+  contraintes: ValeurListe<"contrainte">[];
+  passagers: number | null;
+}
+export interface DetailsBus {
+  nbPlaces: number;
+  nbBus: number;
+  voyage: ValeurListe<"voyage">;
+  allerRetour: boolean;
+  options: ValeurListe<"optionBus">[];
+}
+export interface DetailsAnnonce {
+  marchandise: DetailsMarchandise | null;
+  demenagement: DetailsDemenagement | null;
+  remorquage: DetailsRemorquage | null;
+  bus: DetailsBus | null;
+}
+
+export interface Lieu {
+  adresse: string;
+  pays: string;
+  lat: number;
+  lng: number;
+}
+
+export interface Annonce {
+  id: number;
+  activite: Activite;
+  statut: StatutAnnonce;
+  date: string;
+  heure: string | null;
+  dateRetour: string | null;
+  heureRetour: string | null;
+  depart: Lieu;
+  arrivee: Lieu;
+  distanceKm: number;
+  dureeMin: number | null;
+  distanceEstimee: boolean;
+  /** Types de véhicule souhaités (vide = tous). */
+  categories: CategorieVehicule[];
+  details: DetailsAnnonce;
+  commentaire: string | null;
+  /** Prénom et initiale du client (vue transporteur uniquement). */
+  client: string | null;
+  creeLe: string;
+  publieeLe: string | null;
+  /** Motif du retrait par l'administrateur. */
+  motifModeration: string | null;
+  /** Client : offres en attente. */
+  nbOffres: number | null;
+  /** Transporteur : statut de son offre. */
+  monOffre: StatutOffre | null;
+  /** Coordonnées révélées après confirmation. */
+  contact: Contact | null;
+}
+
+export interface FilInfo {
+  compteActif: boolean;
+  vehiculeUtilisable: boolean;
+  activites: Activite[];
+}
+
+// ---------- Offres ----------
+
+export type StatutOffre = "ENVOYEE" | "ACCEPTEE" | "REFUSEE" | "RETIREE" | "EXPIREE" | "ANNULEE";
+export type OngletOffres = "EN_ATTENTE" | "ACCEPTEES" | "AUTRES";
+
+export interface Contact {
+  nom: string;
+  telephone: string | null;
+  immatriculation: string | null;
+}
+
+export interface Offre {
+  id: number;
+  annonceId: number;
+  statut: StatutOffre;
+  prix: number;
+  devise: string;
+  date: string;
+  heure: string | null;
+  message: string | null;
+  transporteur: { id: number; nom: string; ville: string | null; pays: string; membreDepuis: string; coursesRealisees: number };
+  vehicule: {
+    id: number; categorie: CategorieVehicule; marque: string | null; annee: number | null;
+    capaciteTonnes: number | null; volumeM3: number | null; nbPlaces: number | null; equipements: Equipement[];
+  };
+  contact: Contact | null;
+  commission: number | null;
+  creeLe: string;
+  modifieeLe: string;
+}
+
+export interface MonOffre {
+  offre: Offre;
+  annonce: Annonce;
+}
+
+// ---------- Notifications ----------
+
+export interface Notification {
+  id: number;
+  type: string;
+  donnees: Record<string, string>;
+  lien: string | null;
+  lue: boolean;
+  creeLe: string;
+}
+
+// ---------- Portefeuille ----------
+
+export type TypeMouvement = "RECHARGE" | "COMMISSION" | "REMBOURSEMENT" | "AJUSTEMENT";
+
+export interface Mouvement {
+  id: number;
+  devise: string;
+  type: TypeMouvement;
+  montant: number;
+  soldeApres: number;
+  offreId: number | null;
+  reference: string | null;
+  motif: string | null;
+  creeLe: string;
+}
+
+export interface MonPortefeuille {
+  soldes: { devise: string; solde: number }[];
+  tauxCommission: number;
+  mouvements: Page<Mouvement>;
+}
+
+// ---------- Support ----------
+
+export const SUJETS = ["QUESTION", "PROBLEME_TECHNIQUE", "COMPTE", "RECHARGE_SOLDE", "SIGNALEMENT", "AUTRE"] as const;
+export type SujetMessage = (typeof SUJETS)[number];
