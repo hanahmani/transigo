@@ -7,7 +7,7 @@ import { messageErreur } from "../../api/client";
 import { useErreursChamps } from "../../utils/useErreursChamps";
 import { flotteApi } from "../../api/flotte";
 import { useLibelle } from "../../api/referentiel";
-import { BadgeStatutOffre, DetailsService, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
+import { BadgeStatutOffre, DetailsService, estSurPlace, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { bouton, boutonSecondaire, carte, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
@@ -43,6 +43,7 @@ export default function DemandeDetail() {
 
   async function action(f: () => Promise<unknown>, message: string) {
     setErreur(null);
+    setSucces(null);
     try {
       await f();
       setSucces(message);
@@ -63,7 +64,7 @@ export default function DemandeDetail() {
   }
 
   const Icone = iconeActivite[annonce.activite];
-  const surPlace = annonce.details.remorquage?.service === "DEPANNAGE_SUR_PLACE";
+  const surPlace = estSurPlace(annonce);
   const ouverte = annonce.statut === "PUBLIEE" || annonce.statut === "OFFRES_RECUES";
   const peutProposer = ouverte && (!offre || offre.statut === "ENVOYEE" || offre.statut === "RETIREE");
 

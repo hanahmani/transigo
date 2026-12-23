@@ -238,9 +238,9 @@ public class AnnonceService {
     /** Modération : l'annonce est retirée, le client voit le motif, les transporteurs concernés sont prévenus. */
     public AnnonceDto retirer(Long id, String motif) {
         Annonce a = annonces.findWithDetailsById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INTROUVABLE", "Annonce introuvable"));
         if (!a.getStatut().annulable()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Cette annonce ne peut plus être retirée");
+            throw new ApiException(HttpStatus.CONFLICT, "RETRAIT_IMPOSSIBLE", "Cette annonce ne peut plus être retirée");
         }
         a.setStatut(StatutAnnonce.ANNULEE);
         a.setAnnuleeLe(Instant.now(clock));
@@ -299,7 +299,7 @@ public class AnnonceService {
     private Annonce possedee(Long id, Long clientId) {
         return annonces.findWithDetailsById(id)
                 .filter(a -> a.getClient().getId().equals(clientId))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INTROUVABLE", "Annonce introuvable"));
     }
 
     private static PageDto<AnnonceDto> page(Page<Annonce> p, Function<Annonce, AnnonceDto> f) {

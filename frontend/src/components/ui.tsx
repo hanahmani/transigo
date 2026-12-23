@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import type { EtatDocument, EtatVehicule } from "../types";
@@ -55,11 +56,20 @@ export function MessageSucces({ children }: { children: ReactNode }) {
 
 export function formatDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("fr-TN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  // En anglais, le mois en lettres évite de confondre 03/04 et 04/03
+  return i18n.language === "en"
+    ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : new Date(iso).toLocaleDateString("fr-TN", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/** « 12,5 » en français, « 12.5 » en anglais. */
+export function formatNombre(n: number, decimales = 2) {
+  return n.toLocaleString(i18n.language, { maximumFractionDigits: decimales });
 }
 
 export function formatTaille(octets: number) {
-  return octets < 1024 * 1024 ? `${Math.round(octets / 1024)} Ko` : `${(octets / 1024 / 1024).toFixed(1)} Mo`;
+  const [ko, mo] = i18n.language === "en" ? ["KB", "MB"] : ["Ko", "Mo"];
+  return octets < 1024 * 1024 ? `${Math.round(octets / 1024)} ${ko}` : `${formatNombre(octets / 1024 / 1024, 1)} ${mo}`;
 }
 
 /** "+21622353574" devient "+216 22 353 574". */

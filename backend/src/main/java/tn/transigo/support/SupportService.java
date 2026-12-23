@@ -71,7 +71,7 @@ public class SupportService {
 
     public MessageDto traiter(Long id, String note) {
         MessageSupport m = messages.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Message introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MESSAGE_INTROUVABLE", "Message introuvable"));
         m.setStatut(MessageSupport.Statut.TRAITE);
         m.setNoteAdmin(blanc(note) ? null : note.trim());
         m.setTraiteLe(Instant.now());

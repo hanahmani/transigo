@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowDown, CalendarDays, ChevronRight, Route } from "lucide-react";
 import { useLibelle } from "../../api/referentiel";
 import { iconeActivite } from "../auth/AuthUI";
-import { Badge, carte, type Couleur } from "../ui";
+import { Badge, carte, formatNombre, type Couleur } from "../ui";
 import type { Annonce, StatutAnnonce, StatutOffre } from "../../types";
 
 const couleurStatut: Record<StatutAnnonce, Couleur> = {
@@ -62,6 +62,9 @@ export function formatDistance(km: number, langue: string) {
   return `${km.toLocaleString(langue, { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
 }
 
+/** Un dépannage sur place n'a qu'un lieu (l'API répète le départ dans l'arrivée). */
+export const estSurPlace = (a: Annonce) => a.details.remorquage?.service === "DEPANNAGE_SUR_PLACE";
+
 /** L'information la plus utile pour décider, selon le service. */
 export function essentiel(a: Annonce, t: TFunction, langue: string): string {
   const d = a.details;
@@ -82,7 +85,7 @@ export function essentiel(a: Annonce, t: TFunction, langue: string): string {
 export function CarteAnnonce({ annonce: a, lien, statut = true }: { annonce: Annonce; lien: string; statut?: boolean }) {
   const { t, i18n } = useTranslation();
   const Icone = iconeActivite[a.activite];
-  const surPlace = a.details.remorquage?.service === "DEPANNAGE_SUR_PLACE";
+  const surPlace = estSurPlace(a);
   return (
     <Link to={lien} className={`${carte} flex gap-3 p-4 transition hover:border-navy-300 sm:gap-4 sm:p-5`}>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-700">
@@ -130,7 +133,7 @@ export function CarteAnnonce({ annonce: a, lien, statut = true }: { annonce: Ann
 /** Départ, arrivée, date, distance et durée : en-tête des pages de détail. */
 export function Trajet({ annonce: a }: { annonce: Annonce }) {
   const { t, i18n } = useTranslation();
-  const surPlace = a.details.remorquage?.service === "DEPANNAGE_SUR_PLACE";
+  const surPlace = estSurPlace(a);
   const duree = formatDuree(a.dureeMin);
   return (
     <div className="space-y-3 text-sm">
@@ -183,8 +186,8 @@ export function DetailsService({ annonce: a }: { annonce: Annonce }) {
     lignes.push([t("annonces.form.nature"), t(`annonces.listes.nature.${m.nature}`)]);
     lignes.push([t("annonces.form.conditionnement"), t(`annonces.listes.conditionnement.${m.conditionnement}`)]);
     lignes.push([t("annonces.form.poids"), `${m.poidsKg.toLocaleString(i18n.language)} kg`]);
-    if (m.volumeM3 != null) lignes.push([t("annonces.form.volume"), `${m.volumeM3} m³`]);
-    if (m.quantite != null) lignes.push([t("annonces.form.quantite"), String(m.quantite)]);
+    if (m.volumeM3 != null) lignes.push([t("annonces.form.volume"), `${formatNombre(m.volumeM3)} m³`]);
+    if (m.quantite != null) lignes.push([t("annonces.form.quantite"), formatNombre(m.quantite)]);
     if (m.options?.length) lignes.push([t("annonces.form.options"), liste("optionMarchandise", m.options)]);
   }
   if (d.demenagement) {
@@ -192,7 +195,7 @@ export function DetailsService({ annonce: a }: { annonce: Annonce }) {
     lignes.push([t("annonces.form.biens"), t(`annonces.listes.biens.${m.biens}`)]);
     lignes.push([t("annonces.recap.auDepart"), `${etage(m.etageDepart)} · ${t("annonces.form.ascenseur")} : ${oui(m.ascenseurDepart)}`]);
     lignes.push([t("annonces.recap.aLArrivee"), `${etage(m.etageArrivee)} · ${t("annonces.form.ascenseur")} : ${oui(m.ascenseurArrivee)}`]);
-    if (m.volumeM3 != null) lignes.push([t("annonces.form.volumeEstime"), `${m.volumeM3} m³`]);
+    if (m.volumeM3 != null) lignes.push([t("annonces.form.volumeEstime"), `${formatNombre(m.volumeM3)} m³`]);
     if (m.contenu?.length) lignes.push([t("annonces.form.contenu"), liste("contenu", m.contenu)]);
     if (m.options?.length) lignes.push([t("annonces.form.options"), liste("optionDemenagement", m.options)]);
   }

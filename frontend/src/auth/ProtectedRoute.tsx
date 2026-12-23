@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Navigate, Outlet } from "react-router-dom";
 import { accueil, type Role } from "../types";
 import { useAuth } from "./AuthContext";
@@ -8,9 +9,10 @@ import { useAuth } from "./AuthContext";
  */
 export function ProtectedRoute({ roles, actif = false }: { roles?: Role[]; actif?: boolean }) {
   const { utilisateur, chargement } = useAuth();
+  const { t } = useTranslation();
 
   if (chargement) {
-    return <div className="flex h-screen items-center justify-center text-slate-500">Chargement…</div>;
+    return <div className="flex h-screen items-center justify-center text-slate-500">{t("app.chargement")}</div>;
   }
   if (!utilisateur) return <Navigate to="/connexion" replace />;
   if (roles && !roles.includes(utilisateur.role)) return <Navigate to={accueil(utilisateur)} replace />;

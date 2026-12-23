@@ -1,8 +1,10 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute, RedirectionAccueil } from "./auth/ProtectedRoute";
 import { AppLayout } from "./components/AppLayout";
+import { LimiteErreur } from "./components/LimiteErreur";
+import { pageDifferee } from "./utils/chargement";
 import Connexion from "./pages/auth/Connexion";
 import InscriptionClient from "./pages/auth/InscriptionClient";
 import InscriptionTransporteur from "./pages/auth/InscriptionTransporteur";
@@ -12,9 +14,9 @@ import MesAnnonces from "./pages/client/MesAnnonces";
 import Demandes from "./pages/transporteur/Demandes";
 
 // Pages avec carte : chargées à la demande (Leaflet n'alourdit pas le reste de l'application)
-const NouvelleAnnonce = lazy(() => import("./pages/client/NouvelleAnnonce"));
-const AnnonceDetail = lazy(() => import("./pages/client/AnnonceDetail"));
-const DemandeDetail = lazy(() => import("./pages/transporteur/DemandeDetail"));
+const NouvelleAnnonce = pageDifferee(() => import("./pages/client/NouvelleAnnonce"));
+const AnnonceDetail = pageDifferee(() => import("./pages/client/AnnonceDetail"));
+const DemandeDetail = pageDifferee(() => import("./pages/transporteur/DemandeDetail"));
 import TransporteurDashboard from "./pages/TransporteurDashboard";
 import MonDossier from "./pages/transporteur/MonDossier";
 import MesVehicules from "./pages/transporteur/MesVehicules";
@@ -39,6 +41,7 @@ import { PublicLayout } from "./components/PublicLayout";
 export default function App() {
   return (
     <BrowserRouter>
+      <LimiteErreur>
       <AuthProvider>
         <Routes>
           {/* Pages publiques */}
@@ -51,7 +54,7 @@ export default function App() {
           {/* Pages publiques : accueil, demande sans compte, contact, pages légales */}
           <Route path="/" element={<Accueil />} />
           <Route path="/publier" element={<PublicLayout><div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-            <Suspense fallback={null}><NouvelleAnnonce /></Suspense></div></PublicLayout>} />
+            <LimiteErreur><Suspense fallback={null}><NouvelleAnnonce /></Suspense></LimiteErreur></div></PublicLayout>} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/confidentialite" element={<PageLegale page="confidentialite" />} />
           <Route path="/conditions" element={<PageLegale page="conditions" />} />
@@ -109,6 +112,7 @@ export default function App() {
           <Route path="*" element={<Introuvable />} />
         </Routes>
       </AuthProvider>
+      </LimiteErreur>
     </BrowserRouter>
   );
 }

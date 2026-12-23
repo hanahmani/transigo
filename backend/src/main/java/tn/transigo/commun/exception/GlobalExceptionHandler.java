@@ -35,6 +35,12 @@ public class GlobalExceptionHandler {
         if (e.getCode() != null) {
             corps.put("code", e.getCode());
         }
+        if (e.getErreurs() != null) {
+            corps.put("erreurs", e.getErreurs());
+        }
+        if (e.getDetails() != null) {
+            corps.put("details", e.getDetails());
+        }
         return ResponseEntity.status(e.getStatus()).body(corps);
     }
 
@@ -74,7 +80,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> accesRefuse(AccessDeniedException e) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Accès refusé"));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Accès refusé", "code", "ACCES_REFUSE"));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
@@ -86,6 +92,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> inattendue(Exception e) {
         log.error("Erreur inattendue", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("message", "Erreur interne du serveur"));
+                .body(Map.of("message", "Erreur interne du serveur", "code", "ERREUR_INTERNE"));
     }
 }

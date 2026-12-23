@@ -71,10 +71,10 @@ public class AdminTransporteurService {
     public DossierDto valider(Long id) {
         Utilisateur u = transporteur(id);
         if (!A_TRAITER.contains(u.getStatut())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Ce compte n'est pas en attente de validation");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COMPTE_PAS_EN_ATTENTE", "Ce compte n'est pas en attente de validation");
         }
         ProfilTransporteur p = profils.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil transporteur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRANSPORTEUR_INTROUVABLE", "Profil transporteur introuvable"));
         List<DocumentTransporteur> docs = documents.findByUtilisateurIdOrderByTypeAsc(id);
         if (!DossierService.estComplet(p, docs)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DOSSIER_INCOMPLET",
@@ -99,10 +99,10 @@ public class AdminTransporteurService {
     public DossierDto refuser(Long id, String motif) {
         Utilisateur u = transporteur(id);
         if (!A_TRAITER.contains(u.getStatut())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Ce compte n'est pas en attente de validation");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COMPTE_PAS_EN_ATTENTE", "Ce compte n'est pas en attente de validation");
         }
         ProfilTransporteur p = profils.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Profil transporteur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRANSPORTEUR_INTROUVABLE", "Profil transporteur introuvable"));
         u.setStatut(StatutCompte.REFUSE);
         p.setMotifRefus(motif.trim());
         notifications.notifier(id, tn.transigo.notification.TypeNotification.COMPTE_REFUSE,
@@ -125,6 +125,6 @@ public class AdminTransporteurService {
     private Utilisateur transporteur(Long id) {
         return utilisateurs.findById(id)
                 .filter(u -> u.getRole() == Role.TRANSPORTEUR && u.getSupprimeLe() == null)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Transporteur introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRANSPORTEUR_INTROUVABLE", "Transporteur introuvable"));
     }
 }

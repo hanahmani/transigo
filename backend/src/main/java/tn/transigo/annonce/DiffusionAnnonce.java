@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.notification.NotificationService;
 import tn.transigo.notification.TypeNotification;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,10 +29,15 @@ public class DiffusionAnnonce {
     public int diffuser(Long annonceId) {
         Annonce a = annonces.findWithDetailsById(annonceId).orElseThrow();
         List<Long> destinataires = compatibilite.transporteursCompatibles(a);
-        notifications.notifierTous(destinataires, TypeNotification.NOUVELLE_ANNONCE,
-                Map.of("annonce", a.getId().toString(), "activite", a.getActivite().name(),
-                        "depart", ville(a.getDepart()), "arrivee", ville(a.getArrivee()),
-                        "date", a.getDateTransport().toString()),
+        Map<String, String> donnees = new HashMap<>(Map.of(
+                "annonce", a.getId().toString(), "activite", a.getActivite().name(),
+                "depart", ville(a.getDepart()), "date", a.getDateTransport().toString()));
+        // Un dépannage sur place n'a pas d'arrivée : l'annonce garde le lieu de départ dans les deux champs
+        DetailsAnnonce.Remorquage remorquage = a.getDetails().remorquage();
+        if (remorquage == null || remorquage.service() != Listes.ServiceRemorquage.DEPANNAGE_SUR_PLACE) {
+            donnees.put("arrivee", ville(a.getArrivee()));
+        }
+        notifications.notifierTous(destinataires, TypeNotification.NOUVELLE_ANNONCE, donnees,
                 "/transporteur/demandes/" + a.getId());
         return destinataires.size();
     }

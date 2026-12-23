@@ -5,7 +5,7 @@ import { BadgeCheck, CalendarDays, Hourglass, Phone, ShieldAlert, Truck } from "
 import { annoncesApi } from "../../api/annonces";
 import { messageErreur } from "../../api/client";
 import { useLibelle } from "../../api/referentiel";
-import { BadgeStatutAnnonce, DetailsService, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
+import { BadgeStatutAnnonce, DetailsService, estSurPlace, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { Badge, bouton, boutonDanger, boutonSecondaire, carte, MessageErreur, MessageSucces } from "../../components/ui";
@@ -41,6 +41,7 @@ export default function AnnonceDetail() {
   async function action(f: () => Promise<unknown>, message: string) {
     setEnvoi(true);
     setErreur(null);
+    setSucces(null);
     try {
       await f();
       setSucces(message);
@@ -58,7 +59,7 @@ export default function AnnonceDetail() {
   if (!annonce) return erreur ? <MessageErreur>{erreur}</MessageErreur> : <p className="text-slate-500">{t("app.chargement")}</p>;
 
   const Icone = iconeActivite[annonce.activite];
-  const surPlace = annonce.details.remorquage?.service === "DEPANNAGE_SUR_PLACE";
+  const surPlace = estSurPlace(annonce);
   const ouverte = annonce.statut === "PUBLIEE" || annonce.statut === "OFFRES_RECUES";
   const confirmee = ETAPES.includes(annonce.statut);
   const annulable = ouverte || annonce.statut === "CONFIRMEE";

@@ -41,7 +41,13 @@ export default function VehiculeDetail() {
   }
   if (!vehicule) return <p className="text-slate-500">{t("app.chargement")}</p>;
 
+  function effacerMessages() {
+    setErreur(null);
+    setSucces(null);
+  }
+
   async function basculerDisponibilite() {
+    effacerMessages();
     try {
       setVehicule(await flotteApi.disponibilite(vehicule!.id, !vehicule!.disponible));
     } catch (err) {
@@ -50,6 +56,7 @@ export default function VehiculeDetail() {
   }
 
   async function supprimer() {
+    effacerMessages();
     try {
       await flotteApi.supprimer(vehicule!.id);
       navigate("/transporteur/vehicules", { replace: true });
@@ -91,7 +98,7 @@ export default function VehiculeDetail() {
         </div>
       </div>
 
-      {nouveau && vehicule.documents.length === 0 && (
+      {nouveau && vehicule.documents.length === 0 && !succes && !erreur && (
         <MessageSucces>{t("flotte.detail.enregistre")}</MessageSucces>
       )}
       {succes && <MessageSucces>{succes}</MessageSucces>}
@@ -120,7 +127,7 @@ export default function VehiculeDetail() {
             initial={vehicule}
             libelleBouton={t("flotte.detail.enregistrer")}
             onSubmit={async (data) => {
-              setSucces(null);
+              effacerMessages();
               setVehicule(await flotteApi.modifier(vehicule.id, data));
               setSucces(t("flotte.detail.modifie"));
             }}

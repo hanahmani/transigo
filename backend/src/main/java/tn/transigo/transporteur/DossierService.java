@@ -103,7 +103,7 @@ public class DossierService {
 
     public void supprimerDocument(Long utilisateurId, Long documentId) {
         DocumentTransporteur doc = documents.findByIdAndUtilisateurId(documentId, utilisateurId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_INTROUVABLE", "Document introuvable"));
         if (doc.getStatut() == StatutDocument.VALIDE && doc.getUtilisateur().getStatut() == StatutCompte.ACTIF) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Un document validé ne peut pas être supprimé. Envoyez une nouvelle version pour le remplacer.");
@@ -122,7 +122,7 @@ public class DossierService {
         DocumentTransporteur doc = (admin
                 ? documents.findById(documentId)
                 : documents.findByIdAndUtilisateurId(documentId, utilisateurId))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_INTROUVABLE", "Document introuvable"));
         return new Fichier(stockage.charger(doc.getCheminFichier()), doc.getContentType(), doc.getNomFichier());
     }
 

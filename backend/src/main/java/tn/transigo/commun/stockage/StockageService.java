@@ -77,7 +77,7 @@ public class StockageService {
     public Resource charger(String chemin) {
         Path fichier = securiser(racine.resolve(chemin));
         if (!Files.isRegularFile(fichier)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Fichier introuvable");
+            throw new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_INTROUVABLE", "Fichier introuvable");
         }
         return new FileSystemResource(fichier);
     }

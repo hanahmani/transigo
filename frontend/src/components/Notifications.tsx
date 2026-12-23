@@ -10,12 +10,15 @@ import type { Notification } from "../types";
 /** Texte d'une notification, construit dans la langue de l'utilisateur à partir de son type et de ses données. */
 export function texteNotification(n: Notification, t: TFunction, langue: string): string {
   const d = n.donnees;
-  return t(`notifications.types.${n.type}`, {
+  let type = n.type;
+  if (type === "NOUVELLE_ANNONCE" && (!d.arrivee || d.arrivee === d.depart)) type = "NOUVELLE_ANNONCE_UN_LIEU";
+  if (type === "SOLDE_MODIFIE" && Number(d.montant) < 0) type = "SOLDE_DEBITE";
+  return t(`notifications.types.${type}`, {
     ...d,
     service: d.activite ? t(`annonces.services.${d.activite}`) : "",
     document: d.document ? t(`flotte.documents.${d.document}`) : "",
     prix: d.prix && d.devise ? formatPrix(Number(d.prix), d.devise, langue) : "",
-    montant: d.montant && d.devise ? formatPrix(Number(d.montant), d.devise, langue) : "",
+    montant: d.montant && d.devise ? formatPrix(Math.abs(Number(d.montant)), d.devise, langue) : "",
     solde: d.solde && d.devise ? formatPrix(Number(d.solde), d.devise, langue) : "",
     defaultValue: "",
   });

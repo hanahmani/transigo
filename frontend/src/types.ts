@@ -37,19 +37,6 @@ export function accueil(u: Utilisateur): string {
   return { ADMIN: "/admin", CLIENT: "/client", TRANSPORTEUR: "/transporteur" }[u.role];
 }
 
-export const libelleRole: Record<Role, string> = {
-  ADMIN: "Administrateur",
-  CLIENT: "Client",
-  TRANSPORTEUR: "Transporteur",
-};
-
-export const libelleActivite: Record<Activite, string> = {
-  MARCHANDISE: "Marchandise",
-  REMORQUAGE: "Remorquage",
-  DEMENAGEMENT: "Déménagement",
-  BUS: "Bus",
-};
-
 // ---------- Listes de référence ----------
 
 export interface Pays {
@@ -89,13 +76,6 @@ export function drapeau(code: string): string {
 
 export type TypeDocumentTransporteur = "PIECE_IDENTITE" | "PERMIS" | "LICENCE_TRANSPORT" | "REGISTRE_COMMERCE";
 export type StatutDocument = "EN_ATTENTE" | "VALIDE" | "REFUSE";
-
-export const libelleDocument: Record<TypeDocumentTransporteur, string> = {
-  PIECE_IDENTITE: "Pièce d'identité (CIN, carte d'identité ou passeport)",
-  PERMIS: "Permis de conduire",
-  LICENCE_TRANSPORT: "Licence ou autorisation de transport",
-  REGISTRE_COMMERCE: "Extrait du registre du commerce",
-};
 
 export interface DocumentTransporteur {
   id: number;
@@ -223,7 +203,10 @@ export interface DocumentEnAttente {
   document: DocumentVehicule;
   vehiculeId: number;
   immatriculation: string;
+  transporteurId: number;
+  /** Prénom et nom. */
   transporteur: string;
+  /** Raison sociale, pour une société. */
   entreprise: string | null;
 }
 

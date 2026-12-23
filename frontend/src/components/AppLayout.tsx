@@ -2,19 +2,21 @@ import { Suspense } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LimiteErreur } from "./LimiteErreur";
 import { Cloche } from "./Notifications";
+import { boutonSecondaire } from "./ui";
 import { useAuth } from "../auth/AuthContext";
-import { libelleRole, type Utilisateur } from "../types";
+import type { Utilisateur } from "../types";
 
 /** Menu de chaque espace (avant sa validation, un transporteur accède à son dossier et à sa flotte). */
 function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
   if (u.role === "ADMIN")
     return [
-      { to: "/admin", libelle: "Transporteurs" },
-      { to: "/admin/documents", libelle: "Documents" },
-      { to: "/admin/annonces", libelle: "Annonces" },
-      { to: "/admin/soldes", libelle: "Soldes" },
-      { to: "/admin/support", libelle: "Support" },
+      { to: "/admin", libelle: t("admin.transporteurs.titre") },
+      { to: "/admin/documents", libelle: t("admin.menuDocuments") },
+      { to: "/admin/annonces", libelle: t("admin.annonces.titre") },
+      { to: "/admin/soldes", libelle: t("admin.soldes.menu") },
+      { to: "/admin/support", libelle: t("admin.support.titre") },
     ];
   if (u.role === "CLIENT")
     return [
@@ -39,7 +41,7 @@ function menu(u: Utilisateur, t: TFunction): { to: string; libelle: string }[] {
 /** En-tête commun aux espaces connectés. */
 export function AppLayout() {
   const { t, i18n } = useTranslation();
-  const { utilisateur, deconnexion } = useAuth();
+  const { utilisateur, deconnexion, compteChange, fermerAvis } = useAuth();
   const navigate = useNavigate();
 
   async function quitter() {
@@ -74,7 +76,7 @@ export function AppLayout() {
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="hidden text-right text-sm sm:block">
               <div className="font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
-              <div className="text-navy-100">{utilisateur && libelleRole[utilisateur.role]}</div>
+              <div className="text-navy-100">{utilisateur && t(`roles.${utilisateur.role}`)}</div>
             </div>
             <Cloche />
             <button onClick={() => i18n.changeLanguage(i18n.language === "en" ? "fr" : "en")}
@@ -101,9 +103,17 @@ export function AppLayout() {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {compteChange && utilisateur && (
+          <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p>{t("session.compteChange", { nom: `${utilisateur.prenom} ${utilisateur.nom}` })}</p>
+            <button type="button" className={boutonSecondaire} onClick={fermerAvis}>{t("session.compris")}</button>
+          </div>
+        )}
+        <LimiteErreur>
         <Suspense fallback={<p className="text-slate-500">{t("app.chargement")}</p>}>
           <Outlet />
         </Suspense>
+        </LimiteErreur>
       </main>
       <footer className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-xs text-slate-400 sm:px-6">
         <Link to="/contact" className="hover:text-navy-700">{t("public.nav.contact")}</Link>

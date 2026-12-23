@@ -128,14 +128,16 @@ public final class FlotteDtos {
             DocumentDto document,
             Long vehiculeId,
             String immatriculation,
+            Long transporteurId,
             String transporteur,
             String entreprise
     ) {
-        /** {@code entreprise} : raison sociale du profil transporteur (null si absent). */
+        /** {@code entreprise} : raison sociale si le transporteur est une société, sinon null. */
         public static DocumentEnAttenteDto from(DocumentVehicule d, String entreprise) {
             Vehicule v = d.getVehicule();
             return new DocumentEnAttenteDto(DocumentDto.from(d, LocalDate.now()), v.getId(),
-                    v.getImmatriculation(), v.getTransporteur().getNom(), entreprise);
+                    v.getImmatriculation(), v.getTransporteur().getId(),
+                    v.getTransporteur().getPrenom() + " " + v.getTransporteur().getNom(), entreprise);
         }
     }
 

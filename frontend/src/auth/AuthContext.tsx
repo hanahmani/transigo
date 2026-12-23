@@ -1,10 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, rafraichirSession, SESSION_EXPIREE, setAccessToken } from "../api/client";
-import type { AuthResponse, Utilisateur } from "../types";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { oublierAnnonce } from "../api/annonceEnAttente";
+import { api, rafraichirSession, SESSION_CHANGEE, SESSION_EXPIREE, setSession } from "../api/client";
+import { accueil, type AuthResponse, type Utilisateur } from "../types";
+import { ecouterSession, type MessageSession } from "./canalSession";
 
 interface AuthContextValue {
   utilisateur: Utilisateur | null;
   chargement: boolean;
+  /** Vrai quand un autre compte, connecté dans un autre onglet, vient de remplacer celui de cet onglet. */
+  compteChange: boolean;
+  fermerAvis: () => void;
   /** identifiant = numéro de téléphone ou email */
   connexion: (identifiant: string, motDePasse: string, espace?: "CLIENT" | "TRANSPORTEUR") => Promise<Utilisateur>;
   /** Ouvre la session reçue après la vérification du code SMS. */
@@ -17,8 +23,21 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
   const [chargement, setChargement] = useState(true);
+  const [compteChange, setCompteChange] = useState(false);
+  // Augmente quand le compte est remplacé : les pages sont recréées et oublient les données de l'ancien compte
+  const [generation, setGeneration] = useState(0);
+  const envoyer = useRef<(m: MessageSession) => void>(() => undefined);
+  const affiche = useRef<Utilisateur | null>(null);
+  affiche.current = utilisateur;
+
+  const fermer = useCallback(() => {
+    setSession(null);
+    setUtilisateur(null);
+    setCompteChange(false);
+  }, []);
 
   // Au chargement de la page : le cookie de refresh permet de restaurer la session sans se reconnecter
   useEffect(() => {
@@ -27,19 +46,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setChargement(false));
   }, []);
 
-  // Si le renouvellement échoue pendant l'utilisation, on déconnecte proprement
   useEffect(() => {
-    const surExpiration = () => {
-      setAccessToken(null);
-      setUtilisateur(null);
+    // Le renouvellement a rendu un autre compte : on affiche son espace, avec un message
+    const surChangement = (e: Event) => {
+      const { utilisateur: nouveau } = (e as CustomEvent<AuthResponse>).detail;
+      oublierAnnonce();
+      setUtilisateur(nouveau);
+      setCompteChange(true);
+      setGeneration((n) => n + 1);
+      navigate(accueil(nouveau), { replace: true });
     };
-    window.addEventListener(SESSION_EXPIREE, surExpiration);
-    return () => window.removeEventListener(SESSION_EXPIREE, surExpiration);
-  }, []);
+    window.addEventListener(SESSION_CHANGEE, surChangement);
+    // Si le renouvellement échoue pendant l'utilisation, on déconnecte proprement
+    window.addEventListener(SESSION_EXPIREE, fermer);
+    return () => {
+      window.removeEventListener(SESSION_CHANGEE, surChangement);
+      window.removeEventListener(SESSION_EXPIREE, fermer);
+    };
+  }, [fermer, navigate]);
+
+  // Autres onglets : même déconnexion, et prise en compte immédiate d'un nouveau compte
+  useEffect(() => {
+    const canal = ecouterSession((m) => {
+      if (!affiche.current) return;
+      if (m.type === "deconnexion") fermer();
+      else if (m.utilisateurId !== affiche.current.id) void rafraichirSession();
+    });
+    envoyer.current = canal.envoyer;
+    return canal.fermer;
+  }, [fermer]);
 
   const ouvrirSession = useCallback((data: AuthResponse) => {
-    setAccessToken(data.token);
+    setSession(data);
     setUtilisateur(data.utilisateur);
+    setCompteChange(false);
+    envoyer.current({ type: "connexion", utilisateurId: data.utilisateur.id });
   }, []);
 
   const connexion = useCallback(async (identifiant: string, motDePasse: string, espace?: "CLIENT" | "TRANSPORTEUR") => {
@@ -59,13 +100,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // même si le serveur ne répond pas, on déconnecte localement
     }
-    setAccessToken(null);
-    setUtilisateur(null);
-  }, []);
+    fermer();
+    envoyer.current({ type: "deconnexion" });
+  }, [fermer]);
 
   return (
-    <AuthContext.Provider value={{ utilisateur, chargement, connexion, ouvrirSession, recharger, deconnexion }}>
-      {children}
+    <AuthContext.Provider value={{
+      utilisateur, chargement, compteChange, fermerAvis: () => setCompteChange(false),
+      connexion, ouvrirSession, recharger, deconnexion,
+    }}>
+      <Fragment key={generation}>{children}</Fragment>
     </AuthContext.Provider>
   );
 }

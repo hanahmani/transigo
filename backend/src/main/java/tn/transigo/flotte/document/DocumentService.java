@@ -42,7 +42,7 @@ public class DocumentService {
     public Fichier fichier(Long documentId, Long utilisateurId, boolean admin) {
         DocumentVehicule doc = repository.findWithVehiculeById(documentId)
                 .filter(d -> admin || d.getVehicule().getTransporteur().getId().equals(utilisateurId))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_INTROUVABLE", "Document introuvable"));
         return new Fichier(stockage.charger(doc.getCheminFichier()), doc.getContentType(), doc.getNomFichier());
     }
 
@@ -53,7 +53,7 @@ public class DocumentService {
         List<Long> transporteurIds = docs.stream()
                 .map(d -> d.getVehicule().getTransporteur().getId()).distinct().toList();
         Map<Long, String> entreprises = profils.findAllById(transporteurIds).stream()
-                .filter(p -> p.getRaisonSociale() != null)
+                .filter(p -> p.isSociete() && p.getRaisonSociale() != null)
                 .collect(Collectors.toMap(ProfilTransporteur::getUtilisateurId, ProfilTransporteur::getRaisonSociale));
         return docs.stream()
                 .map(d -> DocumentEnAttenteDto.from(d, entreprises.get(d.getVehicule().getTransporteur().getId())))
@@ -87,6 +87,6 @@ public class DocumentService {
 
     private DocumentVehicule trouver(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "DOCUMENT_INTROUVABLE", "Document introuvable"));
     }
 }

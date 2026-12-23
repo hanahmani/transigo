@@ -132,34 +132,60 @@ public class PortefeuilleService {
         }).toList(), resultat.getNumber(), resultat.getSize(), resultat.getTotalElements(), resultat.getTotalPages());
     }
 
-    /** Recharge (montant positif) ou ajustement (positif ou négatif) saisi par l'administrateur. */
+    /**
+     * Recharge (montant positif) ou ajustement (positif ou négatif, avec un motif) saisi par l'administrateur.
+     * Un résultat négatif n'est accepté que si {@code soldeNegatifConfirme} est exactement le nouveau solde :
+     * si un autre mouvement est passé entre-temps, l'administrateur doit confirmer le nouveau résultat.
+     */
     public PortefeuilleDto crediter(Long transporteurId, TypeMouvement type, BigDecimal montant, String devise,
-                                    String reference, String motif, Long adminId) {
+                                    String reference, String motif, BigDecimal soldeNegatifConfirme, Long adminId) {
         if (type != TypeMouvement.RECHARGE && type != TypeMouvement.AJUSTEMENT) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Type de mouvement non autorisé");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "TYPE_MOUVEMENT_INTERDIT", "Type de mouvement non autorisé");
         }
-        if (montant.signum() == 0 || (type == TypeMouvement.RECHARGE && montant.signum() < 0)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Montant invalide");
+        BigDecimal arrondi = montant.setScale(2, RoundingMode.HALF_UP);
+        if (arrondi.signum() == 0 || (type == TypeMouvement.RECHARGE && arrondi.signum() < 0)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MONTANT_INVALIDE", "Montant invalide");
+        }
+        if (type == TypeMouvement.AJUSTEMENT && vide(motif) == null) {
+            throw ApiException.champ("motif", "MOTIF_OBLIGATOIRE", "Le motif est obligatoire pour un ajustement");
         }
         Utilisateur u = utilisateurs.findById(transporteurId)
                 .filter(x -> x.getRole() == Role.TRANSPORTEUR)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Transporteur introuvable"));
-        Portefeuille p = mouvement(u.getId(), devise.toUpperCase(), type, montant.setScale(2, RoundingMode.HALF_UP),
-                null, adminId, reference, motif);
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRANSPORTEUR_INTROUVABLE", "Transporteur introuvable"));
+        Portefeuille p = verrouiller(u.getId(), devise.toUpperCase());
+        BigDecimal nouveauSolde = p.getSolde().add(arrondi);
+        if (nouveauSolde.signum() < 0
+                && (soldeNegatifConfirme == null || soldeNegatifConfirme.compareTo(nouveauSolde) != 0)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CONFIRMATION_SOLDE_NEGATIF",
+                    "Ce mouvement rend le solde négatif : confirmez le nouveau solde",
+                    Map.of("transporteur", u.getPrenom() + " " + u.getNom(), "devise", p.getDevise(),
+                            "soldeActuel", p.getSolde(), "montant", arrondi, "nouveauSolde", nouveauSolde));
+        }
+        enregistrer(p, type, arrondi, null, adminId, reference, motif);
         notifications.notifier(u.getId(), TypeNotification.SOLDE_MODIFIE,
-                Map.of("montant", montant.toPlainString(), "devise", p.getDevise(), "solde", p.getSolde().toPlainString()),
+                Map.of("montant", arrondi.toPlainString(), "devise", p.getDevise(), "solde", p.getSolde().toPlainString()),
                 "/transporteur/portefeuille");
         return new PortefeuilleDto(p.getDevise(), p.getSolde());
     }
 
-    private Portefeuille mouvement(Long transporteurId, String devise, TypeMouvement type, BigDecimal montant,
-                                   Long offreId, Long auteurId, String reference, String motif) {
-        Portefeuille p = portefeuilles.verrouiller(transporteurId, devise)
-                .orElseGet(() -> portefeuilles.save(new Portefeuille(transporteurId, devise)));
+    private void mouvement(Long transporteurId, String devise, TypeMouvement type, BigDecimal montant,
+                           Long offreId, Long auteurId, String reference, String motif) {
+        enregistrer(verrouiller(transporteurId, devise), type, montant, offreId, auteurId, reference, motif);
+    }
+
+    /** Portefeuille verrouillé jusqu'à la fin de la transaction : les mouvements simultanés passent l'un après l'autre. */
+    private Portefeuille verrouiller(Long transporteurId, String devise) {
+        if (!portefeuilles.existsByTransporteurIdAndDevise(transporteurId, devise)) {
+            portefeuilles.creerSiAbsent(transporteurId, devise);
+        }
+        return portefeuilles.verrouiller(transporteurId, devise).orElseThrow();
+    }
+
+    private void enregistrer(Portefeuille p, TypeMouvement type, BigDecimal montant, Long offreId, Long auteurId,
+                             String reference, String motif) {
         p.setSolde(p.getSolde().add(montant));
         mouvements.save(new MouvementPortefeuille(p, type, montant, offreId, auteurId,
                 vide(reference), vide(motif)));
-        return p;
     }
 
     private static String vide(String s) {

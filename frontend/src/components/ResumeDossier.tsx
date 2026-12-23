@@ -1,19 +1,23 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { useLibelle } from "../api/referentiel";
 import { carte, formatDate, formatTelephone } from "./ui";
-import { drapeau, libelleActivite, type Dossier } from "../types";
+import { drapeau, type Dossier } from "../types";
 
 /** Fiche du transporteur : identité, société, activités, véhicules, zones (espace transporteur et admin). */
 export function ResumeDossier({ dossier }: { dossier: Dossier }) {
+  const { t } = useTranslation();
+  const { nom, libelle, capacite } = useLibelle();
   const { utilisateur: u, profil: p } = dossier;
   // Zones : chaque pays desservi, avec ses régions s'il y en a (sinon tout le pays)
   const zones = p.paysDesservis.map((pays) => {
-    const regions = p.regions.filter((r) => r.paysCode === pays.code).map((r) => r.nomFr);
-    return `${drapeau(pays.code)} ${pays.nomFr}${regions.length ? ` : ${regions.join(", ")}` : ""}`;
+    const regions = p.regions.filter((r) => r.paysCode === pays.code).map(nom);
+    return `${drapeau(pays.code)} ${nom(pays)}${regions.length ? ` : ${regions.join(", ")}` : ""}`;
   });
 
   return (
     <div className={`${carte} divide-y divide-slate-100`}>
-      <Ligne titre="Identité">
+      <Ligne titre={t("dossier.identite")}>
         <div className="font-medium text-navy-900">{u.prenom} {u.nom}</div>
         <div className="text-slate-500">
           {formatTelephone(u.telephone)}{u.email ? ` · ${u.email}` : ""}
@@ -23,39 +27,39 @@ export function ResumeDossier({ dossier }: { dossier: Dossier }) {
         </div>
       </Ligne>
 
-      <Ligne titre="Statut">
+      <Ligne titre={t("dossier.statut")}>
         {p.societe ? (
           <>
-            <div className="font-medium text-navy-900">Société · {p.raisonSociale}</div>
-            <div className="text-slate-500">Identifiant fiscal : {p.identifiantFiscal}</div>
+            <div className="font-medium text-navy-900">{t("dossier.societe")} · {p.raisonSociale}</div>
+            <div className="text-slate-500">{t("validation.duChamp", { champ: t("champsApi.identifiantFiscal"), message: p.identifiantFiscal })}</div>
           </>
         ) : (
-          <div className="text-navy-900">Transporteur indépendant</div>
+          <div className="text-navy-900">{t("dossier.independant")}</div>
         )}
         {(p.registreCommerce || p.responsableAdministratif || p.fax) && (
           <div className="text-slate-500">
-            {[p.registreCommerce && `RC : ${p.registreCommerce}`,
-              p.responsableAdministratif && `Responsable : ${p.responsableAdministratif}`,
-              p.fax && `Fax : ${p.fax}`].filter(Boolean).join(" · ")}
+            {[p.registreCommerce && t("validation.duChamp", { champ: t("champsApi.registreCommerce"), message: p.registreCommerce }),
+              p.responsableAdministratif && t("validation.duChamp", { champ: t("champsApi.responsableAdministratif"), message: p.responsableAdministratif }),
+              p.fax && t("validation.duChamp", { champ: t("champsApi.fax"), message: p.fax })].filter(Boolean).join(" · ")}
           </div>
         )}
       </Ligne>
 
-      <Ligne titre="Activités">
-        <Pastilles valeurs={p.activites.map((a) => libelleActivite[a])} couleur="navy" />
+      <Ligne titre={t("dossier.activites")}>
+        <Pastilles valeurs={p.activites.map((a) => t(`activites.${a}`))} couleur="navy" />
       </Ligne>
 
-      <Ligne titre="Véhicules">
-        <Pastilles valeurs={p.categories.map((c) => c.capaciteFr ? `${c.libelleFr} (${c.capaciteFr})` : c.libelleFr)} />
+      <Ligne titre={t("dossier.vehicules")}>
+        <Pastilles valeurs={p.categories.map((c) => capacite(c) ? `${libelle(c)} (${capacite(c)})` : libelle(c))} />
       </Ligne>
 
-      <Ligne titre="Zones desservies">
+      <Ligne titre={t("dossier.zones")}>
         <Pastilles valeurs={zones} />
       </Ligne>
 
-      <Ligne titre="Inscription">
+      <Ligne titre={t("dossier.inscription")}>
         <span className="text-slate-600">
-          Inscrit le {formatDate(u.creeLe)}{p.valideLe ? ` · validé le ${formatDate(p.valideLe)}` : ""}
+          {t("dossier.inscritLe", { date: formatDate(u.creeLe) })}{p.valideLe ? ` · ${t("dossier.valideLe", { date: formatDate(p.valideLe) })}` : ""}
         </span>
       </Ligne>
     </div>

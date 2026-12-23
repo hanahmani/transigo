@@ -22,7 +22,9 @@ public class PortefeuilleController {
             @NotNull @DecimalMin("-100000") @DecimalMax("100000") BigDecimal montant,
             @NotBlank @Size(min = 3, max = 3) String devise,
             @Size(max = 100) String reference,
-            @Size(max = 255) String motif
+            @Size(max = 255) String motif,
+            /** Nouveau solde négatif que l'administrateur a vu et accepté ; absent tant qu'il n'a rien confirmé. */
+            BigDecimal soldeNegatifConfirme
     ) {
     }
 
@@ -56,6 +58,6 @@ public class PortefeuilleController {
     public PortefeuilleDto crediter(@PathVariable Long transporteurId, @Valid @RequestBody CreditRequest req,
                                     @AuthenticationPrincipal UserDetails user) {
         return service.crediter(transporteurId, req.type(), req.montant(), req.devise(), req.reference(), req.motif(),
-                Courant.id(user));
+                req.soldeNegatifConfirme(), Courant.id(user));
     }
 }
