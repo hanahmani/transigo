@@ -116,10 +116,12 @@ class ReglesAnnonceTest {
     }
 
     @Test
-    void seulesLesAnnoncesSansConfirmationSontAnnulables() {
+    void uneAnnonceEstAnnulableTantQueLaCourseNaPasCommence() {
         assertTrue(StatutAnnonce.PUBLIEE.annulable());
         assertTrue(StatutAnnonce.OFFRES_RECUES.annulable());
-        assertFalse(StatutAnnonce.CONFIRMEE.annulable());
+        assertTrue(StatutAnnonce.CONFIRMEE.annulable());      // commission rendue au transporteur
+        assertFalse(StatutAnnonce.EN_COURS.annulable());
+        assertFalse(StatutAnnonce.LIVREE.annulable());
         assertFalse(StatutAnnonce.EXPIREE.annulable());
         assertFalse(StatutAnnonce.ANNULEE.annulable());
     }
