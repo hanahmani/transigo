@@ -57,8 +57,9 @@ public class OffreController {
 
     @PatchMapping("/api/transporteur/offres/{id}/demarrer")
     @PreAuthorize("hasRole('TRANSPORTEUR') and hasAuthority('COMPTE_ACTIF')")
-    public void demarrer(@PathVariable Long id, @AuthenticationPrincipal UserDetails user) {
-        service.demarrer(id, Courant.id(user));
+    public void demarrer(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean departAnticipeConfirme,
+                         @AuthenticationPrincipal UserDetails user) {
+        service.demarrer(id, Courant.id(user), departAnticipeConfirme);
     }
 
     @PatchMapping("/api/transporteur/offres/{id}/livrer")

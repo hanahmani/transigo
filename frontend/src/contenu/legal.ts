@@ -40,6 +40,7 @@ const confidentialiteFr: PageLegale = {
     ] },
     { titre: "Qui voit quoi", paragraphes: [
       "Avant la confirmation, un transporteur ne voit que votre prénom et l'initiale de votre nom, et le détail de la demande. Votre numéro de téléphone ne lui est communiqué que si vous choisissez son offre ; vous recevez alors le sien.",
+      "De même, avant la confirmation, vous ne voyez du transporteur que son prénom et l'initiale de son nom, sa ville, son véhicule et son nombre de courses. Son nom complet (ou la raison sociale d'une société), son numéro et l'immatriculation du véhicule ne vous sont communiqués qu'une fois son offre confirmée.",
       "Prestataires techniques : hébergement, envoi des SMS, cartographie (recherche d'adresse et calcul d'itinéraire via des services OpenStreetMap, fonds de carte Esri et données de trafic TomTom). Ils ne reçoivent que ce qui est nécessaire à leur fonction.",
       "Autorités : uniquement sur demande légale.",
     ] },
@@ -115,6 +116,7 @@ const confidentialiteEn: PageLegale = {
     ] },
     { titre: "Who sees what", paragraphes: [
       "Before confirmation, a carrier only sees your first name, the initial of your last name and the details of the request. Your phone number is shared only if you choose their quote; you then receive theirs.",
+      "Likewise, before confirmation you only see the carrier's first name and the initial of their last name, their city, vehicle and number of jobs. Their full name (or company name), phone number and vehicle registration are shared with you only once you confirm their quote.",
       "Technical providers: hosting, text messages, mapping (address search and routing via OpenStreetMap services, Esri base maps and TomTom traffic data). They receive only what their function requires.",
       "Authorities: only when legally required.",
     ] },

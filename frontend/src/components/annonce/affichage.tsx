@@ -33,11 +33,13 @@ export function BadgeStatutOffre({ statut }: { statut: StatutOffre }) {
   return <Badge couleur={couleurOffre[statut]}>{t(`offres.statuts.${statut}`)}</Badge>;
 }
 
+/** « DT », « € », ou le code de la devise. */
+export const symboleDevise = (devise: string) => ({ TND: "DT", EUR: "€" } as Record<string, string>)[devise] ?? devise;
+
 /** « 450 DT », « 1 200,50 € » selon la langue. */
 export function formatPrix(montant: number, devise: string, langue: string) {
-  const symbole: Record<string, string> = { TND: "DT", EUR: "€" };
   const n = montant.toLocaleString(langue, { minimumFractionDigits: montant % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  return `${n} ${symbole[devise] ?? devise}`;
+  return `${n} ${symboleDevise(devise)}`;
 }
 
 export function BadgeStatutAnnonce({ statut }: { statut: StatutAnnonce }) {
@@ -49,6 +51,13 @@ export function BadgeStatutAnnonce({ statut }: { statut: StatutAnnonce }) {
 export function formatJour(iso: string, langue: string, heure?: string | null) {
   const jour = new Date(`${iso}T00:00:00`).toLocaleDateString(langue, { weekday: "short", day: "numeric", month: "short" });
   return heure ? `${jour} · ${heure.slice(0, 5)}` : jour;
+}
+
+/** « 26/12 » en français, « 26 Dec » en anglais. */
+export function formatJourCourt(iso: string, langue: string) {
+  const d = new Date(`${iso}T00:00:00`);
+  return langue === "en" ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    : d.toLocaleDateString(langue, { day: "2-digit", month: "2-digit" });
 }
 
 export function formatDuree(min: number | null) {
@@ -239,6 +248,30 @@ function Info({ label, valeur }: { label: string; valeur: string }) {
     <div className="min-w-0">
       <dt className="text-xs text-slate-500">{label}</dt>
       <dd className="font-medium text-navy-900">{valeur}</dd>
+    </div>
+  );
+}
+
+export const ETAPES_COURSE: StatutAnnonce[] = ["CONFIRMEE", "EN_COURS", "LIVREE", "CLOTUREE"];
+
+/** Avancement de la course confirmée, avec son début et sa livraison réels (client et transporteur). */
+export function SuiviCourse({ annonce: a }: { annonce: Annonce }) {
+  const { t, i18n } = useTranslation();
+  const courant = ETAPES_COURSE.indexOf(a.statut);
+  const moment = (iso: string) => new Date(iso).toLocaleString(i18n.language === "en" ? "en-GB" : i18n.language,
+    { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="space-y-2">
+      <ol className="grid grid-cols-4 gap-1 text-center text-[11px]">
+        {ETAPES_COURSE.map((e, i) => (
+          <li key={e} aria-current={i === courant ? "step" : undefined} className="space-y-1">
+            <span className={`block h-1.5 rounded-full ${i <= courant ? "bg-green-500" : "bg-slate-200"}`} />
+            <span className={i <= courant ? "font-medium text-navy-900" : "text-slate-400"}>{t(`annonces.statuts.${e}`)}</span>
+          </li>
+        ))}
+      </ol>
+      {a.demarreeLe && <p className="text-xs text-slate-500">{t("offres.suivi.demarreeLe", { date: moment(a.demarreeLe) })}</p>}
+      {a.livreeLe && <p className="text-xs text-slate-500">{t("offres.suivi.livreeLe", { date: moment(a.livreeLe) })}</p>}
     </div>
   );
 }

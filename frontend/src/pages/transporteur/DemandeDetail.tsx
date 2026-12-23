@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { Lock, Phone } from "lucide-react";
 import { filApi, offresApi } from "../../api/annonces";
-import { messageErreur } from "../../api/client";
+import { codeErreur, messageErreur } from "../../api/client";
 import { useErreursChamps } from "../../utils/useErreursChamps";
 import { flotteApi } from "../../api/flotte";
-import { useLibelle } from "../../api/referentiel";
-import { BadgeStatutOffre, DetailsService, estSurPlace, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
+import { useLibelle, useReferentiel } from "../../api/referentiel";
+import { BadgeStatutAnnonce, BadgeStatutOffre, DetailsService, estSurPlace, formatJour, formatJourCourt, formatPrix, SuiviCourse, symboleDevise, Trajet } from "../../components/annonce/affichage";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { bouton, boutonSecondaire, carte, inputClass, MessageErreur, MessageSucces } from "../../components/ui";
@@ -24,6 +24,8 @@ export default function DemandeDetail() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [edition, setEdition] = useState(false);
+  const [aConfirmer, setAConfirmer] = useState<"demarrer" | "livrer" | "retirer" | null>(null);
+  const [envoi, setEnvoi] = useState(false);
 
   const charger = useCallback(async () => {
     try {
@@ -42,15 +44,24 @@ export default function DemandeDetail() {
   useEffect(() => { void charger(); }, [charger]);
 
   async function action(f: () => Promise<unknown>, message: string) {
+    if (envoi) return;
+    setEnvoi(true);
     setErreur(null);
     setSucces(null);
     try {
       await f();
       setSucces(message);
       setEdition(false);
+      setAConfirmer(null);
       await charger();
     } catch (err) {
       setErreur(messageErreur(err));
+      // La course a changé entre-temps (annulée, déjà commencée…) : on montre son état réel
+      const code = codeErreur(err) ?? "";
+      if (code.startsWith("COURSE_") || code === "OFFRE_CLOSE") setAConfirmer(null);
+      if (code.startsWith("COURSE_") || code === "OFFRE_CLOSE" || code === "DEPART_ANTICIPE") await charger();
+    } finally {
+      setEnvoi(false);
     }
   }
 
@@ -77,7 +88,7 @@ export default function DemandeDetail() {
           <h1 className="text-xl font-bold text-navy-900 sm:text-2xl">{t(`annonces.services.${annonce.activite}`)}</h1>
           <p className="text-sm text-slate-500">{t("annonces.detail.client", { client: annonce.client })}</p>
         </div>
-        {offre && <BadgeStatutOffre statut={offre.statut} />}
+        {offre && (offre.statut === "ACCEPTEE" ? <BadgeStatutAnnonce statut={annonce.statut} /> : <BadgeStatutOffre statut={offre.statut} />)}
       </div>
 
       {succes && <MessageSucces>{succes}</MessageSucces>}
@@ -88,7 +99,8 @@ export default function DemandeDetail() {
           {/* Course gagnée : coordonnées du client et avancement */}
           {offre?.statut === "ACCEPTEE" && annonce.contact && (
             <section className={`${carte} space-y-3 p-4 sm:p-5`}>
-              <h2 className="font-semibold text-navy-900">{t("offres.transporteur.gagnee")}</h2>
+              <h2 className="font-semibold text-navy-900">{t(`offres.transporteur.course.${annonce.statut}`)}</h2>
+              <SuiviCourse annonce={annonce} />
               <div className="rounded-lg bg-slate-50 p-3">
                 <p className="font-semibold text-navy-900">{annonce.contact.nom}</p>
                 <p className="text-sm text-slate-600">{formatPrix(offre.prix, offre.devise, i18n.language)} · {formatJour(offre.date, i18n.language, offre.heure)}</p>
@@ -101,19 +113,23 @@ export default function DemandeDetail() {
                   <Phone size={18} aria-hidden="true" /> {annonce.contact.telephone}
                 </a>
               )}
-              {annonce.statut === "CONFIRMEE" && (
-                <button className={`${boutonSecondaire} w-full`} onClick={() => action(() => offresApi.demarrer(offre.id), t("offres.transporteur.demarree"))}>
-                  {t("offres.transporteur.demarrer")}
-                </button>
-              )}
-              {annonce.statut === "EN_COURS" && (
-                <button className={`${boutonSecondaire} w-full`} onClick={() => action(() => offresApi.livrer(offre.id), t("offres.transporteur.livree"))}>
-                  {t("offres.transporteur.livrer")}
-                </button>
-              )}
-              {(annonce.statut === "LIVREE" || annonce.statut === "CLOTUREE") && (
-                <p className="text-sm text-green-700">{t(`annonces.statuts.${annonce.statut}`)}</p>
-              )}
+              {annonce.statut === "CONFIRMEE" && (aConfirmer === "demarrer" ? (
+                <Confirmation envoi={envoi} onGarder={() => setAConfirmer(null)} oui={t("offres.transporteur.ouiDemarrer")}
+                              question={offre.departAnticipe
+                                ? t("offres.transporteur.confirmerAnticipe", { date: formatJourCourt(offre.date, i18n.language) })
+                                : t("offres.transporteur.confirmerDemarrer")}
+                              onOui={() => action(() => offresApi.demarrer(offre.id, offre.departAnticipe), t("offres.transporteur.demarree"))} />
+              ) : (
+                <button className={`${boutonSecondaire} w-full`} onClick={() => setAConfirmer("demarrer")}>{t("offres.transporteur.demarrer")}</button>
+              ))}
+              {annonce.statut === "EN_COURS" && (aConfirmer === "livrer" ? (
+                <Confirmation envoi={envoi} onGarder={() => setAConfirmer(null)} oui={t("offres.transporteur.ouiLivrer")}
+                              question={t("offres.transporteur.confirmerLivrer")}
+                              onOui={() => action(() => offresApi.livrer(offre.id), t("offres.transporteur.livree"))} />
+              ) : (
+                <button className={`${boutonSecondaire} w-full`} onClick={() => setAConfirmer("livrer")}>{t("offres.transporteur.livrer")}</button>
+              ))}
+              {annonce.statut === "LIVREE" && <p className="text-sm text-slate-600">{t("offres.transporteur.attenteCloture")}</p>}
             </section>
           )}
 
@@ -125,12 +141,16 @@ export default function DemandeDetail() {
               <p className="text-sm text-slate-600">{formatJour(offre.date, i18n.language, offre.heure)}</p>
               {offre.message && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-2.5 text-sm">{offre.message}</p>}
               <p className="text-xs text-slate-500">{t("offres.transporteur.attente")}</p>
-              <div className="flex gap-2">
-                <button className={`${boutonSecondaire} flex-1`} onClick={() => setEdition(true)}>{t("offres.transporteur.modifier")}</button>
-                <button className={`${boutonSecondaire} flex-1`} onClick={() => action(() => offresApi.retirer(offre.id), t("offres.transporteur.retiree"))}>
-                  {t("offres.transporteur.retirer")}
-                </button>
-              </div>
+              {aConfirmer === "retirer" ? (
+                <Confirmation envoi={envoi} onGarder={() => setAConfirmer(null)} oui={t("offres.transporteur.ouiRetirer")}
+                              question={t("offres.transporteur.confirmerRetirer")}
+                              onOui={() => action(() => offresApi.retirer(offre.id), t("offres.transporteur.retiree"))} />
+              ) : (
+                <div className="flex gap-2">
+                  <button className={`${boutonSecondaire} flex-1`} onClick={() => setEdition(true)}>{t("offres.transporteur.modifier")}</button>
+                  <button className={`${boutonSecondaire} flex-1`} onClick={() => setAConfirmer("retirer")}>{t("offres.transporteur.retirer")}</button>
+                </div>
+              )}
             </section>
           )}
 
@@ -142,12 +162,14 @@ export default function DemandeDetail() {
             <FormulaireOffre annonce={annonce} vehicules={vehicules} initiale={edition ? offre : null}
                              onAnnuler={edition ? () => setEdition(false) : undefined}
                              onEnvoyer={(data) => action(() => offresApi.envoyer(annonce.id, data),
-                               t(offre ? "offres.transporteur.modifiee" : "offres.transporteur.envoyee"))} />
+                               t(offre?.statut === "ENVOYEE" ? "offres.transporteur.modifiee" : "offres.transporteur.envoyee"))} />
           )}
 
-          <p className="flex gap-2 px-1 text-xs text-slate-500">
-            <Lock size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {t("annonces.detail.coordonnees")}
-          </p>
+          {peutProposer && (
+            <p className="flex gap-2 px-1 text-xs text-slate-500">
+              <Lock size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {t("annonces.detail.coordonnees")}
+            </p>
+          )}
         </div>
 
         <div className="space-y-4 lg:order-1 lg:col-span-3">
@@ -155,6 +177,22 @@ export default function DemandeDetail() {
           <div className={`${carte} p-4 sm:p-5`}><Trajet annonce={annonce} /></div>
           <div className={`${carte} px-4 py-2 sm:px-5`}><DetailsService annonce={annonce} /></div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Confirmation dans la page, sur le modèle de « Choisir cette offre ». */
+function Confirmation({ question, oui, envoi, onOui, onGarder }: {
+  question: string; oui: string; envoi: boolean; onOui: () => void; onGarder: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2" role="group" aria-label={question}>
+      <p className="text-sm text-slate-700">{question}</p>
+      <div className="flex gap-2">
+        <button type="button" className={`${boutonSecondaire} flex-1`} disabled={envoi} onClick={onGarder}>{t("annonces.detail.garder")}</button>
+        <button type="button" className={`${bouton} flex-1`} disabled={envoi} onClick={onOui}>{oui}</button>
       </div>
     </div>
   );
@@ -169,6 +207,9 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
 }) {
   const { t } = useTranslation();
   const { libelle } = useLibelle();
+  const { pays } = useReferentiel();
+  // Même règle que le serveur : la devise du pays de départ
+  const devise = pays.find((p) => p.code === annonce.depart.pays)?.devise ?? "TND";
   const { erreurs, lire, signaler } = useErreursChamps();
   const [prix, setPrix] = useState(initiale ? String(initiale.prix) : "");
   const [date, setDate] = useState(initiale?.date ?? (annonce.date < iso(new Date()) ? iso(new Date()) : annonce.date));
@@ -207,8 +248,11 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
         <>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">{t("offres.transporteur.prix")} *</span>
-            <input required inputMode="decimal" aria-invalid={!!erreurs.prix} className={`${inputClass} text-lg font-semibold`} value={prix}
-                   placeholder="350" onChange={(e) => setPrix(e.target.value)} />
+            <span className="relative block">
+              <input required inputMode="decimal" aria-invalid={!!erreurs.prix} className={`${inputClass} pe-14 text-lg font-semibold`} value={prix}
+                     placeholder="350" onChange={(e) => setPrix(e.target.value)} />
+              <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center font-semibold text-slate-500">{symboleDevise(devise)}</span>
+            </span>
             {erreurs.prix && <span role="alert" className="mt-1 block text-xs text-red-700">{erreurs.prix}</span>}
             <span className="mt-1 block text-xs text-slate-500">{t("offres.transporteur.prixAide")}</span>
           </label>

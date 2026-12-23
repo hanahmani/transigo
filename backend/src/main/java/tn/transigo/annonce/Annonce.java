@@ -105,6 +105,14 @@ public class Annonce {
     @Column(name = "annulee_le")
     private Instant annuleeLe;
 
+    /** Début réel de la course, signalé par le transporteur. */
+    @Column(name = "demarree_le")
+    private Instant demarreeLe;
+
+    /** Livraison réelle (ou fin du trajet), signalée par le transporteur. */
+    @Column(name = "livree_le")
+    private Instant livreeLe;
+
     /** Motif du retrait par l'administrateur (modération). */
     @Column(name = "motif_moderation", length = 500)
     private String motifModeration;
@@ -148,6 +156,10 @@ public class Annonce {
     public void setPublieeLe(Instant publieeLe) { this.publieeLe = publieeLe; }
     public Instant getAnnuleeLe() { return annuleeLe; }
     public void setAnnuleeLe(Instant annuleeLe) { this.annuleeLe = annuleeLe; }
+    public Instant getDemarreeLe() { return demarreeLe; }
+    public void setDemarreeLe(Instant demarreeLe) { this.demarreeLe = demarreeLe; }
+    public Instant getLivreeLe() { return livreeLe; }
+    public void setLivreeLe(Instant livreeLe) { this.livreeLe = livreeLe; }
     public String getMotifModeration() { return motifModeration; }
     public void setMotifModeration(String motifModeration) { this.motifModeration = motifModeration; }
 }

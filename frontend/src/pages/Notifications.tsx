@@ -1,20 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { notificationsApi } from "../api/notifications";
-import { quand, texteNotification } from "../components/Notifications";
+import { quand, texteNotification, useNotifications } from "../components/Notifications";
 import { boutonSecondaire, carte } from "../components/ui";
-import type { Notification } from "../types";
 
 export default function Notifications() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const [liste, setListe] = useState<Notification[] | null>(null);
-  const [nonLues, setNonLues] = useState(0);
+  const { liste, nonLues, charger } = useNotifications();
 
-  useEffect(() => {
-    notificationsApi.lister().then((r) => { setListe(r.notifications); setNonLues(r.nonLues); }).catch(() => setListe([]));
-  }, []);
+  useEffect(charger, [charger]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -22,7 +18,7 @@ export default function Notifications() {
         <h1 className="text-2xl font-bold text-navy-900">{t("notifications.titre")}</h1>
         {nonLues > 0 && (
           <button className={boutonSecondaire}
-                  onClick={async () => { await notificationsApi.toutMarquerLu(); setNonLues(0); setListe((l) => l?.map((n) => ({ ...n, lue: true })) ?? null); }}>
+                  onClick={() => void notificationsApi.toutMarquerLu().catch(() => undefined)}>
             {t("notifications.toutLu")}
           </button>
         )}

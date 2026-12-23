@@ -72,7 +72,9 @@ export const offresApi = {
   mesOffres: (onglet: OngletOffres, page = 0) =>
     api.get<Page<MonOffre>>("/transporteur/offres", { params: { onglet, page } }).then((r) => r.data),
   retirer: (id: number) => api.patch(`/transporteur/offres/${id}/retirer`),
-  demarrer: (id: number) => api.patch(`/transporteur/offres/${id}/demarrer`),
+  /** `departAnticipeConfirme` : le transporteur a accepté de commencer avant la date convenue. */
+  demarrer: (id: number, departAnticipeConfirme: boolean) =>
+    api.patch(`/transporteur/offres/${id}/demarrer`, null, { params: { departAnticipeConfirme } }),
   livrer: (id: number) => api.patch(`/transporteur/offres/${id}/livrer`),
 };
 

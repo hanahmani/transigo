@@ -3,9 +3,12 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
-import { notificationsApi } from "../api/notifications";
+import { NOTIFICATIONS_LUES, notificationsApi } from "../api/notifications";
 import { formatPrix } from "./annonce/affichage";
 import type { Notification } from "../types";
+
+/** « Attestation d'assurance » devient « attestation d'assurance » au milieu d'une phrase. */
+const enMinuscule = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Texte d'une notification, construit dans la langue de l'utilisateur à partir de son type et de ses données. */
 export function texteNotification(n: Notification, t: TFunction, langue: string): string {
@@ -16,7 +19,7 @@ export function texteNotification(n: Notification, t: TFunction, langue: string)
   return t(`notifications.types.${type}`, {
     ...d,
     service: d.activite ? t(`annonces.services.${d.activite}`) : "",
-    document: d.document ? t(`flotte.documents.${d.document}`) : "",
+    document: d.document ? enMinuscule(t(`flotte.documents.${d.document}`)) : "",
     prix: d.prix && d.devise ? formatPrix(Number(d.prix), d.devise, langue) : "",
     montant: d.montant && d.devise ? formatPrix(Math.abs(Number(d.montant)), d.devise, langue) : "",
     solde: d.solde && d.devise ? formatPrix(Number(d.solde), d.devise, langue) : "",
@@ -32,19 +35,48 @@ export function quand(iso: string, langue: string) {
   return rtf.format(-Math.round(minutes / 1440), "day");
 }
 
+/** Liste et nombre de non lues, tenus à jour quand une notification est lue n'importe où dans la page. */
+export function useNotifications() {
+  const [liste, setListe] = useState<Notification[] | null>(null);
+  const [nonLues, setNonLues] = useState(0);
+  const lectures = useRef(0);
+
+  /** Ignore une réponse partie avant une lecture : elle contiendrait l'ancien nombre. */
+  const siAJour = useCallback(<T,>(appel: Promise<T>, suite: (r: T) => void) => {
+    const avant = lectures.current;
+    return appel.then((r) => { if (avant === lectures.current) suite(r); });
+  }, []);
+
+  const compter = useCallback(() => {
+    siAJour(notificationsApi.nonLues(), setNonLues).catch(() => undefined);
+  }, [siAJour]);
+
+  const charger = useCallback(() => {
+    siAJour(notificationsApi.lister(), (r) => { setListe(r.notifications); setNonLues(r.nonLues); }).catch(() => setListe([]));
+  }, [siAJour]);
+
+  useEffect(() => {
+    const surLecture = (e: Event) => {
+      const id = (e as CustomEvent<number | null>).detail;
+      lectures.current += 1;
+      setNonLues((n) => (id === null ? 0 : Math.max(0, n - 1)));
+      setListe((l) => l?.map((n) => (id === null || n.id === id ? { ...n, lue: true } : n)) ?? null);
+    };
+    window.addEventListener(NOTIFICATIONS_LUES, surLecture);
+    return () => window.removeEventListener(NOTIFICATIONS_LUES, surLecture);
+  }, []);
+
+  return { liste, nonLues, compter, charger };
+}
+
 /** Cloche de l'en-tête : nombre de notifications non lues (mis à jour chaque minute) et dernières notifications. */
 export function Cloche() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const [nonLues, setNonLues] = useState(0);
+  const { liste, nonLues, compter, charger } = useNotifications();
   const [ouvert, setOuvert] = useState(false);
-  const [liste, setListe] = useState<Notification[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-
-  const compter = useCallback(() => {
-    notificationsApi.nonLues().then(setNonLues).catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     compter();
@@ -54,18 +86,15 @@ export function Cloche() {
 
   useEffect(() => {
     if (!ouvert) return;
-    notificationsApi.lister().then((r) => { setListe(r.notifications.slice(0, 8)); setNonLues(r.nonLues); }).catch(() => setListe([]));
+    charger();
     const fermer = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOuvert(false); };
     document.addEventListener("mousedown", fermer);
     return () => document.removeEventListener("mousedown", fermer);
-  }, [ouvert]);
+  }, [ouvert, charger]);
 
   async function ouvrir(n: Notification) {
     setOuvert(false);
-    if (!n.lue) {
-      await notificationsApi.marquerLue(n.id).catch(() => undefined);
-      compter();
-    }
+    if (!n.lue) await notificationsApi.marquerLue(n.id).catch(() => undefined);
     if (n.lien) navigate(n.lien);
   }
 
@@ -87,7 +116,7 @@ export function Cloche() {
             <p className="font-semibold text-navy-900">{t("notifications.titre")}</p>
             {nonLues > 0 && (
               <button className="text-xs text-navy-700 hover:underline"
-                      onClick={async () => { await notificationsApi.toutMarquerLu(); setNonLues(0); setListe((l) => l?.map((n) => ({ ...n, lue: true })) ?? null); }}>
+                      onClick={() => void notificationsApi.toutMarquerLu().catch(() => undefined)}>
                 {t("notifications.toutLu")}
               </button>
             )}
@@ -95,7 +124,7 @@ export function Cloche() {
           <ul className="max-h-96 overflow-y-auto">
             {liste === null && <li className="px-4 py-6 text-center text-sm text-slate-400">{t("app.chargement")}</li>}
             {liste?.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-400">{t("notifications.aucune")}</li>}
-            {liste?.map((n) => (
+            {liste?.slice(0, 8).map((n) => (
               <li key={n.id}>
                 <button onClick={() => ouvrir(n)} className={`flex w-full gap-3 px-4 py-3 text-start text-sm transition hover:bg-slate-50 ${n.lue ? "" : "bg-brand-50/40"}`}>
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.lue ? "bg-transparent" : "bg-brand-500"}`} aria-hidden="true" />

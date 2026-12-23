@@ -8,6 +8,7 @@ import tn.transigo.referentiel.Activite;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 /** Règles d'une offre, sans accès à la base. */
 public final class ReglesOffre {
@@ -23,6 +24,14 @@ public final class ReglesOffre {
         if (proposee.isAfter(demandee.plusDays(OffreService.JOURS_TOLERANCE))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DATE_TROP_TARDIVE",
                     "Proposez une date au plus " + OffreService.JOURS_TOLERANCE + " jours après la date demandée");
+        }
+    }
+
+    /** Avant la date convenue, le transporteur doit confirmer explicitement qu'il commence en avance. */
+    public static void verifierDemarrage(LocalDate convenue, LocalDate aujourdhui, boolean departAnticipeConfirme) {
+        if (aujourdhui.isBefore(convenue) && !departAnticipeConfirme) {
+            throw new ApiException(HttpStatus.CONFLICT, "DEPART_ANTICIPE",
+                    "Cette course est prévue plus tard : confirmez le départ anticipé", Map.of("date", convenue.toString()));
         }
     }
 

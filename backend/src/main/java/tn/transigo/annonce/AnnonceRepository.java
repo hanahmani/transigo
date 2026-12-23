@@ -1,9 +1,11 @@
 package tn.transigo.annonce;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +24,14 @@ public interface AnnonceRepository extends JpaRepository<Annonce, Long> {
 
     @EntityGraph(attributePaths = {"categories", "client"})
     Optional<Annonce> findWithDetailsById(Long id);
+
+    /**
+     * Verrou en écriture, à prendre avant de changer le statut d'une annonce ou de ses offres : deux actions
+     * simultanées (deux acceptations, annulation et démarrage…) passent l'une après l'autre.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Annonce a where a.id = :id")
+    Optional<Annonce> verrouiller(@Param("id") Long id);
 
     long countByClientIdAndStatutIn(Long clientId, Collection<StatutAnnonce> statuts);
 

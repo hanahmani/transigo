@@ -1,7 +1,7 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { api } from "../api/client";
 
-export interface Appel { methode: string; url: string; corps: any; jeton: string | undefined }
+export interface Appel { methode: string; url: string; corps: any; jeton: string | undefined; params: Record<string, unknown> | undefined }
 type Reponse = { status?: number; data?: unknown };
 
 /** Simule l'API : `repondre` reçoit chaque appel ; les appels sont aussi renvoyés pour vérification. */
@@ -10,7 +10,7 @@ export function simulerApi(repondre: (a: Appel) => Reponse): Appel[] {
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const appel = {
       methode: config.method!, url: config.url!, corps: config.data ? JSON.parse(config.data) : null,
-      jeton: config.headers.Authorization as string | undefined,
+      jeton: config.headers.Authorization as string | undefined, params: config.params,
     };
     appels.push(appel);
     const { status = 200, data = null } = repondre(appel);

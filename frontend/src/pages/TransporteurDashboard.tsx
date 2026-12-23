@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { filApi } from "../api/annonces";
+import { filApi, offresApi } from "../api/annonces";
 import { flotteApi } from "../api/flotte";
 import { useAuth } from "../auth/AuthContext";
 import { CarteIndicateur } from "../components/AppLayout";
@@ -18,9 +18,11 @@ export default function TransporteurDashboard() {
   const { utilisateur } = useAuth();
   const [vehicules, setVehicules] = useState<Vehicule[] | null>(null);
   const [demandes, setDemandes] = useState<number | undefined>(undefined);
+  const [offres, setOffres] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     flotteApi.mesVehicules().then(setVehicules).catch(() => setVehicules([]));
+    offresApi.mesOffres("EN_ATTENTE").then((p) => setOffres(p.total)).catch(() => setOffres(undefined));
     filApi.lister({}).then((p) => setDemandes(p.total)).catch(() => setDemandes(undefined));
   }, []);
 
@@ -47,7 +49,9 @@ export default function TransporteurDashboard() {
         <Link to="/transporteur/demandes" className="block rounded-xl transition hover:ring-2 hover:ring-navy-200">
           <CarteIndicateur titre={t("app.demandes")} valeur={demandes} note={t("app.demandesNote")} />
         </Link>
-        <CarteIndicateur titre={t("app.offres")} note={t("app.offresNote")} />
+        <Link to="/transporteur/offres" className="block rounded-xl transition hover:ring-2 hover:ring-navy-200">
+          <CarteIndicateur titre={t("app.offres")} valeur={offres} note={t("app.offresNote")} />
+        </Link>
       </div>
 
       {(alertes.length > 0 || incomplets.length > 0) && (

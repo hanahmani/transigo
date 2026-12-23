@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.annonce.Annonce;
 import tn.transigo.annonce.AnnonceRepository;
@@ -18,6 +19,7 @@ import tn.transigo.notification.TypeNotification;
 import tn.transigo.offre.dto.OffreDtos.*;
 import tn.transigo.portefeuille.PortefeuilleService;
 import tn.transigo.referentiel.CategorieVehicule;
+import tn.transigo.referentiel.Fuseau;
 import tn.transigo.referentiel.PaysRepository;
 import tn.transigo.transporteur.DossierDtos.PageDto;
 import tn.transigo.transporteur.ProfilTransporteurRepository;
@@ -37,6 +39,9 @@ import java.util.Set;
 /**
  * Offres : le transporteur propose un prix, une date et un véhicule ; le client compare et en confirme une ;
  * les coordonnées des deux parties sont alors révélées. Suit ensuite la course (en cours, livrée, clôturée).
+ *
+ * <p>Chaque changement de statut verrouille d'abord l'annonce, puis lit les offres. READ_COMMITTED est nécessaire :
+ * avec l'isolation par défaut de MySQL, une transaction qui a attendu le verrou relirait d'anciennes offres.
  */
 @Service
 @Transactional
@@ -87,10 +92,11 @@ public class OffreService {
     // ---------- Transporteur ----------
 
     /** Envoie une offre, ou modifie / renvoie celle déjà faite sur cette annonce. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OffreDto envoyer(Long annonceId, OffreRequest req, Long transporteurId) {
-        Annonce a = annonces.findWithDetailsById(annonceId)
+        Annonce a = annonces.verrouiller(annonceId)
                 .filter(x -> x.getStatut().estOuverte())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable ou plus disponible"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INDISPONIBLE", "Annonce introuvable ou plus disponible"));
         Compatibilite.Capacites c = compatibilite.de(transporteurId);
         if (!Compatibilite.compatible(a, c)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ANNONCE_INCOMPATIBLE",
@@ -142,7 +148,9 @@ public class OffreService {
         return versDto(o, false);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void retirer(Long offreId, Long transporteurId) {
+        verrouillerAnnonce(offreId);
         Offre o = offreDuTransporteur(offreId, transporteurId);
         if (o.getStatut() != StatutOffre.ENVOYEE) {
             throw new ApiException(HttpStatus.CONFLICT, "OFFRE_CLOSE", "Cette offre ne peut plus être retirée");
@@ -179,25 +187,32 @@ public class OffreService {
         return new ContactDto(c.getPrenom() + " " + c.getNom(), c.getTelephone(), null);
     }
 
-    /** Le transporteur retenu commence la course. */
-    public void demarrer(Long offreId, Long transporteurId) {
+    /** Le transporteur retenu commence la course. Avant la date convenue, il doit confirmer le départ anticipé. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void demarrer(Long offreId, Long transporteurId, boolean departAnticipeConfirme) {
+        verrouillerAnnonce(offreId);
         Offre o = offreDuTransporteur(offreId, transporteurId);
         Annonce a = o.getAnnonce();
         if (o.getStatut() != StatutOffre.ACCEPTEE || a.getStatut() != StatutAnnonce.CONFIRMEE) {
-            throw new ApiException(HttpStatus.CONFLICT, "Cette course ne peut pas être démarrée");
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_NON_DEMARRABLE", "Cette course ne peut pas être démarrée");
         }
+        ReglesOffre.verifierDemarrage(o.getDateProposee(), aujourdhuiAuDepart(a), departAnticipeConfirme);
         a.setStatut(StatutAnnonce.EN_COURS);
+        a.setDemarreeLe(Instant.now(clock));
         notifierClient(a, TypeNotification.COURSE_DEMARREE);
     }
 
-    /** Le transporteur retenu signale la livraison (ou la fin du trajet). */
+    /** Le transporteur retenu signale la livraison (ou la fin du trajet) d'une course commencée. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void livrer(Long offreId, Long transporteurId) {
+        verrouillerAnnonce(offreId);
         Offre o = offreDuTransporteur(offreId, transporteurId);
         Annonce a = o.getAnnonce();
         if (o.getStatut() != StatutOffre.ACCEPTEE || a.getStatut() != StatutAnnonce.EN_COURS) {
-            throw new ApiException(HttpStatus.CONFLICT, "Cette course n'est pas en cours");
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_PAS_EN_COURS", "Cette course n'est pas en cours");
         }
         a.setStatut(StatutAnnonce.LIVREE);
+        a.setLivreeLe(Instant.now(clock));
         notifierClient(a, TypeNotification.COURSE_LIVREE);
     }
 
@@ -212,12 +227,14 @@ public class OffreService {
     }
 
     /** Le client choisit une offre : les autres sont refusées, la commission est débitée, les contacts sont révélés. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OffreDto accepter(Long offreId, Long clientId) {
+        verrouillerAnnonce(offreId);
         Offre o = offres.findWithDetailsById(offreId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Offre introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OFFRE_INTROUVABLE", "Offre introuvable"));
         Annonce a = o.getAnnonce();
         if (!a.getClient().getId().equals(clientId)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Offre introuvable");
+            throw new ApiException(HttpStatus.NOT_FOUND, "OFFRE_INTROUVABLE", "Offre introuvable");
         }
         if (o.getStatut() != StatutOffre.ENVOYEE || !a.getStatut().estOuverte()) {
             throw new ApiException(HttpStatus.CONFLICT, "OFFRE_INDISPONIBLE", "Cette offre ne peut plus être acceptée");
@@ -241,10 +258,12 @@ public class OffreService {
     }
 
     /** Le client confirme que le transport s'est bien passé. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cloturer(Long annonceId, Long clientId) {
+        annonces.verrouiller(annonceId);
         Annonce a = annonceDuClient(annonceId, clientId);
         if (a.getStatut() != StatutAnnonce.LIVREE) {
-            throw new ApiException(HttpStatus.CONFLICT, "Cette course n'est pas encore livrée");
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_PAS_LIVREE", "Cette course n'est pas encore livrée");
         }
         a.setStatut(StatutAnnonce.CLOTUREE);
     }
@@ -253,8 +272,7 @@ public class OffreService {
     @Transactional(readOnly = true)
     public ContactDto transporteurRetenu(Long annonceId) {
         return offres.findFirstByAnnonceIdAndStatutIn(annonceId, EnumSet.of(StatutOffre.ACCEPTEE))
-                .map(o -> new ContactDto(publicDe(o.getTransporteur()).nom(), o.getTransporteur().getTelephone(),
-                        o.getVehicule().getImmatriculation()))
+                .map(this::contactTransporteur)
                 .orElse(null);
     }
 
@@ -287,29 +305,44 @@ public class OffreService {
     // ---------- Outils ----------
 
     private OffreDto versDto(Offre o, boolean vueTransporteur) {
-        ContactDto contact = vueTransporteur ? contactClient(o)
-                : o.getStatut() == StatutOffre.ACCEPTEE
-                ? new ContactDto(publicDe(o.getTransporteur()).nom(), o.getTransporteur().getTelephone(),
-                o.getVehicule().getImmatriculation())
-                : null;
-        return OffreDto.from(o, publicDe(o.getTransporteur()), contact, vueTransporteur);
+        boolean acceptee = o.getStatut() == StatutOffre.ACCEPTEE;
+        ContactDto contact = vueTransporteur ? contactClient(o) : acceptee ? contactTransporteur(o) : null;
+        Annonce a = o.getAnnonce();
+        boolean departAnticipe = vueTransporteur && acceptee && a.getStatut() == StatutAnnonce.CONFIRMEE
+                && aujourdhuiAuDepart(a).isBefore(o.getDateProposee());
+        return OffreDto.from(o, publicDe(o.getTransporteur(), acceptee), contact, vueTransporteur, departAnticipe);
     }
 
-    private TransporteurPublicDto publicDe(Utilisateur u) {
+    /** Coordonnées complètes du transporteur, réservées au client qui a confirmé son offre. */
+    private ContactDto contactTransporteur(Offre o) {
+        return new ContactDto(publicDe(o.getTransporteur(), true).nom(), o.getTransporteur().getTelephone(),
+                o.getVehicule().getImmatriculation());
+    }
+
+    private TransporteurPublicDto publicDe(Utilisateur u, boolean nomComplet) {
         return TransporteurPublicDto.from(u, profils.findById(u.getId()).orElse(null),
-                offres.coursesRealisees(u.getId(), REALISEES));
+                offres.coursesRealisees(u.getId(), REALISEES), nomComplet);
+    }
+
+    /** Date du jour au lieu de départ. */
+    private LocalDate aujourdhuiAuDepart(Annonce a) {
+        return Fuseau.aujourdhui(clock, a.getDepart().getPays());
+    }
+
+    private void verrouillerAnnonce(Long offreId) {
+        offres.annonceDe(offreId).ifPresent(annonces::verrouiller);
     }
 
     private Offre offreDuTransporteur(Long offreId, Long transporteurId) {
         return offres.findWithDetailsById(offreId)
                 .filter(o -> o.getTransporteur().getId().equals(transporteurId))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Offre introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OFFRE_INTROUVABLE", "Offre introuvable"));
     }
 
     private Annonce annonceDuClient(Long annonceId, Long clientId) {
         return annonces.findWithDetailsById(annonceId)
                 .filter(a -> a.getClient().getId().equals(clientId))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INTROUVABLE", "Annonce introuvable"));
     }
 
     private void notifierClient(Annonce a, TypeNotification type) {

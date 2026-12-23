@@ -5,13 +5,11 @@ import { BadgeCheck, CalendarDays, Hourglass, Phone, ShieldAlert, Truck } from "
 import { annoncesApi } from "../../api/annonces";
 import { messageErreur } from "../../api/client";
 import { useLibelle } from "../../api/referentiel";
-import { BadgeStatutAnnonce, DetailsService, estSurPlace, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
+import { BadgeStatutAnnonce, DetailsService, ETAPES_COURSE, estSurPlace, formatJour, formatPrix, SuiviCourse, Trajet } from "../../components/annonce/affichage";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { Badge, bouton, boutonDanger, boutonSecondaire, carte, MessageErreur, MessageSucces } from "../../components/ui";
-import { drapeau, type Annonce, type Offre, type StatutAnnonce } from "../../types";
-
-const ETAPES: StatutAnnonce[] = ["CONFIRMEE", "EN_COURS", "LIVREE", "CLOTUREE"];
+import { drapeau, type Annonce, type Offre } from "../../types";
 
 export default function AnnonceDetail() {
   const { t, i18n } = useTranslation();
@@ -61,7 +59,7 @@ export default function AnnonceDetail() {
   const Icone = iconeActivite[annonce.activite];
   const surPlace = estSurPlace(annonce);
   const ouverte = annonce.statut === "PUBLIEE" || annonce.statut === "OFFRES_RECUES";
-  const confirmee = ETAPES.includes(annonce.statut);
+  const confirmee = ETAPES_COURSE.includes(annonce.statut);
   const annulable = ouverte || annonce.statut === "CONFIRMEE";
   const retenue = offres.find((o) => o.statut === "ACCEPTEE");
 
@@ -94,7 +92,7 @@ export default function AnnonceDetail() {
               <h2 className="flex items-center gap-2 font-semibold text-navy-900">
                 <BadgeCheck size={20} className="text-green-600" aria-hidden="true" /> {t("offres.client.retenu")}
               </h2>
-              <Suivi statut={annonce.statut} />
+              <SuiviCourse annonce={annonce} />
               <div className="rounded-lg bg-slate-50 p-3">
                 <p className="font-semibold text-navy-900">{annonce.contact.nom}</p>
                 {annonce.contact.immatriculation && (
@@ -222,21 +220,5 @@ function CarteOffre({ offre: o, moinsChere, aConfirmer, envoi, onChoisir, onAnnu
         </div>
       )}
     </li>
-  );
-}
-
-/** Avancement de la course confirmée. */
-function Suivi({ statut }: { statut: StatutAnnonce }) {
-  const { t } = useTranslation();
-  const courant = ETAPES.indexOf(statut);
-  return (
-    <ol className="grid grid-cols-4 gap-1 text-center text-[11px]">
-      {ETAPES.map((e, i) => (
-        <li key={e} className="space-y-1">
-          <span className={`block h-1.5 rounded-full ${i <= courant ? "bg-green-500" : "bg-slate-200"}`} />
-          <span className={i <= courant ? "font-medium text-navy-900" : "text-slate-400"}>{t(`annonces.statuts.${e}`)}</span>
-        </li>
-      ))}
-    </ol>
   );
 }

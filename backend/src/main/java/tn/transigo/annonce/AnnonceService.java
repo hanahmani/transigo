@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tn.transigo.annonce.dto.AnnonceDtos.AnnonceDto;
 import tn.transigo.annonce.dto.AnnonceDtos.AnnonceRequest;
@@ -50,8 +51,11 @@ public class AnnonceService {
     /** Onglets de « Mes annonces ». */
     public enum Onglet {
         OUVERTES(EnumSet.of(StatutAnnonce.PUBLIEE, StatutAnnonce.OFFRES_RECUES)),
-        CONFIRMEES(EnumSet.of(StatutAnnonce.CONFIRMEE, StatutAnnonce.EN_COURS)),
-        TERMINEES(EnumSet.of(StatutAnnonce.LIVREE, StatutAnnonce.CLOTUREE)),
+        /** Une course livrée y reste tant que le client ne l'a pas clôturée. */
+        CONFIRMEES(EnumSet.of(StatutAnnonce.CONFIRMEE, StatutAnnonce.EN_COURS, StatutAnnonce.LIVREE)),
+        /** Rappel du tableau de bord : livraisons que le client doit confirmer. */
+        A_CLOTURER(EnumSet.of(StatutAnnonce.LIVREE)),
+        TERMINEES(EnumSet.of(StatutAnnonce.CLOTUREE)),
         ARCHIVEES(EnumSet.of(StatutAnnonce.ANNULEE, StatutAnnonce.EXPIREE));
 
         final Set<StatutAnnonce> statuts;
@@ -148,7 +152,7 @@ public class AnnonceService {
 
     @Transactional(readOnly = true)
     public PageDto<AnnonceDto> mesAnnonces(Long clientId, Onglet onglet, int page) {
-        Sort tri = onglet == Onglet.OUVERTES || onglet == Onglet.CONFIRMEES
+        Sort tri = onglet == Onglet.OUVERTES || onglet == Onglet.CONFIRMEES || onglet == Onglet.A_CLOTURER
                 ? Sort.by("dateTransport").ascending().and(Sort.by("id"))
                 : Sort.by("dateTransport").descending().and(Sort.by("id").descending());
         Page<Annonce> resultat = annonces.findByClientIdAndStatutIn(clientId, onglet.statuts,
@@ -169,7 +173,9 @@ public class AnnonceService {
                 offreService.transporteurRetenu(id));
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AnnonceDto annuler(Long id, Long clientId) {
+        annonces.verrouiller(id);
         Annonce a = possedee(id, clientId);
         if (!a.getStatut().annulable()) {
             throw new ApiException(HttpStatus.CONFLICT, "ANNULATION_IMPOSSIBLE", "Cette annonce ne peut plus être annulée");
@@ -215,11 +221,11 @@ public class AnnonceService {
     @Transactional(readOnly = true)
     public AnnonceDto detailTransporteur(Long id, Long utilisateurId) {
         Annonce a = annonces.findWithDetailsById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable ou plus disponible"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INDISPONIBLE", "Annonce introuvable ou plus disponible"));
         var offre = offres.findByAnnonceIdAndTransporteurId(id, utilisateurId).orElse(null);
         if (offre == null) {
             if (!a.getStatut().estOuverte() || !Compatibilite.compatible(a, compatibilite.de(utilisateurId))) {
-                throw new ApiException(HttpStatus.NOT_FOUND, "Annonce introuvable ou plus disponible");
+                throw new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INDISPONIBLE", "Annonce introuvable ou plus disponible");
             }
             return AnnonceDto.pourTransporteur(a);
         }
@@ -236,7 +242,9 @@ public class AnnonceService {
     }
 
     /** Modération : l'annonce est retirée, le client voit le motif, les transporteurs concernés sont prévenus. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AnnonceDto retirer(Long id, String motif) {
+        annonces.verrouiller(id);
         Annonce a = annonces.findWithDetailsById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNONCE_INTROUVABLE", "Annonce introuvable"));
         if (!a.getStatut().annulable()) {

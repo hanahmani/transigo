@@ -20,6 +20,10 @@ public interface OffreRepository extends JpaRepository<Offre, Long> {
     @EntityGraph(attributePaths = {"vehicule", "vehicule.categorie"})
     Optional<Offre> findByAnnonceIdAndTransporteurId(Long annonceId, Long transporteurId);
 
+    /** Annonce d'une offre, pour la verrouiller avant de lire l'offre. */
+    @Query("select o.annonce.id from Offre o where o.id = :id")
+    Optional<Long> annonceDe(@Param("id") Long offreId);
+
     @EntityGraph(attributePaths = {"annonce", "annonce.client", "annonce.categories", "transporteur", "vehicule", "vehicule.categorie"})
     Optional<Offre> findWithDetailsById(Long id);
 

@@ -18,6 +18,7 @@ export default function ClientDashboard() {
   const { utilisateur } = useAuth();
   const [ouvertes, setOuvertes] = useState<Page<Annonce> | null>(null);
   const [confirmees, setConfirmees] = useState<number | undefined>(undefined);
+  const [aCloturer, setACloturer] = useState<Annonce[]>([]);
   const [erreurAttente, setErreurAttente] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -33,6 +34,7 @@ export default function ClientDashboard() {
 
   useEffect(() => {
     annoncesApi.mesAnnonces("OUVERTES").then(setOuvertes).catch(() => setOuvertes(null));
+    annoncesApi.mesAnnonces("A_CLOTURER").then((p) => setACloturer(p.contenu)).catch(() => undefined);
     annoncesApi.mesAnnonces("CONFIRMEES").then((p) => setConfirmees(p.total)).catch(() => undefined);
   }, []);
 
@@ -49,6 +51,15 @@ export default function ClientDashboard() {
       </div>
 
       {erreurAttente && <div className="mb-4"><MessageErreur>{t("annonces.nouvelle.erreurAttente", { erreur: erreurAttente })}</MessageErreur></div>}
+      {aCloturer.length > 0 && (
+        <section className="mb-8">
+          <h2 className="font-semibold text-navy-900">{t("annonces.tableau.aCloturer")}</h2>
+          <p className="mb-3 text-sm text-slate-500">{t("annonces.tableau.aCloturerTexte")}</p>
+          <div className="space-y-3">
+            {aCloturer.map((a) => <CarteAnnonce key={a.id} annonce={a} lien={`/client/annonces/${a.id}`} />)}
+          </div>
+        </section>
+      )}
       <h2 className="mb-3 font-semibold text-navy-900">{t("annonces.nouvelle.question")}</h2>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {ACTIVITES.map((a) => {

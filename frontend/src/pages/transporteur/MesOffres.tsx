@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { offresApi } from "../../api/annonces";
 import { messageErreur } from "../../api/client";
-import { BadgeStatutOffre, essentiel, formatJour, formatPrix } from "../../components/annonce/affichage";
+import { BadgeStatutAnnonce, BadgeStatutOffre, essentiel, formatJour, formatPrix } from "../../components/annonce/affichage";
 import { iconeActivite } from "../../components/auth/AuthUI";
 import { carte, MessageErreur } from "../../components/ui";
 import type { MonOffre, OngletOffres, Page } from "../../types";
@@ -56,7 +56,7 @@ export default function MesOffres() {
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-navy-900">{essentiel(annonce, t, i18n.language)}</span>
-                    <BadgeStatutOffre statut={offre.statut} />
+                    {offre.statut === "ACCEPTEE" ? <BadgeStatutAnnonce statut={annonce.statut} /> : <BadgeStatutOffre statut={offre.statut} />}
                   </span>
                   <span className="mt-1 block truncate text-sm text-slate-600">{annonce.depart.adresse}</span>
                   <span className="mt-1 block text-xs text-slate-500">

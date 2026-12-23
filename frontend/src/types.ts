@@ -221,7 +221,7 @@ export const documentsRequis: { type: TypeDocument; expiration: boolean }[] = [
 
 export type StatutAnnonce =
   | "BROUILLON" | "PUBLIEE" | "OFFRES_RECUES" | "CONFIRMEE" | "EN_COURS" | "LIVREE" | "CLOTUREE" | "ANNULEE" | "EXPIREE";
-export type OngletAnnonces = "OUVERTES" | "CONFIRMEES" | "TERMINEES" | "ARCHIVEES";
+export type OngletAnnonces = "OUVERTES" | "CONFIRMEES" | "A_CLOTURER" | "TERMINEES" | "ARCHIVEES";
 
 /** Listes fermées des formulaires (mêmes valeurs que tn.transigo.annonce.Listes). Libellés : annonces.listes.* */
 export const LISTES = {
@@ -309,6 +309,9 @@ export interface Annonce {
   client: string | null;
   creeLe: string;
   publieeLe: string | null;
+  /** Début et livraison réels de la course (absents pour les anciennes courses). */
+  demarreeLe: string | null;
+  livreeLe: string | null;
   /** Motif du retrait par l'administrateur. */
   motifModeration: string | null;
   /** Client : offres en attente. */
@@ -352,6 +355,8 @@ export interface Offre {
   };
   contact: Contact | null;
   commission: number | null;
+  /** Transporteur : la course confirmée est prévue après aujourd'hui (calculé par le serveur, à l'heure du lieu de départ). */
+  departAnticipe: boolean;
   creeLe: string;
   modifieeLe: string;
 }

@@ -50,22 +50,24 @@ export function AppLayout() {
   }
 
   const liens = utilisateur ? menu(utilisateur, t) : [];
+  // Le menu reste sur une ligne : à côté du logo s'il y a la place, sinon sur sa propre ligne sous l'en-tête
+  const long = liens.length > 5;
 
   return (
     <div className="min-h-screen">
       <header className="bg-navy-800 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-8">
+          <div className={`flex shrink-0 items-center ${long ? "gap-5" : "gap-8"}`}>
             <div className="flex items-center gap-3">
               <img src="/logo.png" alt="" className="h-10 w-10 rounded-lg" />
               <span className="text-xl font-bold">
                 Transig<span className="text-brand-500">o</span>
               </span>
             </div>
-            <nav className="hidden gap-1 md:flex">
+            <nav className={`hidden ${long ? "xl:flex" : "gap-1 lg:flex"}`}>
               {liens.map((m) => (
                 <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
-                         className={({ isActive }) => `rounded-lg px-3 py-1.5 text-sm transition ${
+                         className={({ isActive }) => `whitespace-nowrap rounded-lg py-1.5 text-sm transition ${long ? "px-2.5" : "px-3"} ${
                            isActive ? "bg-white/15 font-semibold" : "text-navy-100 hover:bg-white/10"
                          }`}>
                   {m.libelle}
@@ -73,9 +75,9 @@ export function AppLayout() {
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <div className="hidden text-right text-sm sm:block">
-              <div className="font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden min-w-0 text-right text-sm sm:block" title={`${utilisateur?.prenom} ${utilisateur?.nom}`}>
+              <div className="truncate font-medium">{utilisateur?.prenom} {utilisateur?.nom}</div>
               <div className="text-navy-100">{utilisateur && t(`roles.${utilisateur.role}`)}</div>
             </div>
             <Cloche />
@@ -85,13 +87,13 @@ export function AppLayout() {
               {i18n.language === "en" ? "FR" : "EN"}
             </button>
             <button onClick={quitter}
-                    className="rounded-lg border border-white/30 px-3 py-1.5 text-sm transition hover:bg-white/10">
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-white/30 px-3 py-1.5 text-sm transition hover:bg-white/10">
               {t("app.deconnexion")}
             </button>
           </div>
         </div>
-        {/* Menu mobile */}
-        <nav className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
+        {/* Menu sur sa propre ligne (mobile, tablette) */}
+        <nav className={`mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 sm:px-6 ${long ? "xl:hidden" : "lg:hidden"}`}>
           {liens.map((m) => (
             <NavLink key={m.to} to={m.to} end={m.to.split("/").length === 2}
                      className={({ isActive }) => `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${

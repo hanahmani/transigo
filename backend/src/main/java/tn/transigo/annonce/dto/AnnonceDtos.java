@@ -85,6 +85,8 @@ public final class AnnonceDtos {
             String client,
             Instant creeLe,
             Instant publieeLe,
+            Instant demarreeLe,
+            Instant livreeLe,
             String motifModeration,
             /** Client : nombre d'offres en attente. */
             Long nbOffres,
@@ -124,6 +126,7 @@ public final class AnnonceDtos {
                     a.getDateRetour(), a.getHeureRetour(), LieuDto.from(a.getDepart()), LieuDto.from(a.getArrivee()),
                     a.getDistanceKm(), a.getDureeMin(), a.isDistanceEstimee(), categories,
                     a.getDetails(), a.getCommentaire(), client, a.getCreeLe(), a.getPublieeLe(),
+                    a.getDemarreeLe(), a.getLivreeLe(),
                     a.getMotifModeration(), nbOffres, monOffre, contact);
         }
     }
