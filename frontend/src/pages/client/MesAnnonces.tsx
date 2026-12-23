@@ -36,7 +36,7 @@ export default function MesAnnonces() {
         </Link>
       </div>
 
-      <div role="tablist" className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" className="-mx-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
         {ONGLETS.map((o) => (
           <button key={o} role="tab" aria-selected={o === onglet}
                   onClick={() => { setParams({ onglet: o }); setPage(0); }}

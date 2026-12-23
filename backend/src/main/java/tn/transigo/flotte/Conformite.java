@@ -20,7 +20,8 @@ public final class Conformite {
 
     public enum EtatDocument { MANQUANT, EN_ATTENTE, REFUSE, EXPIRE, EXPIRE_BIENTOT, VALIDE }
 
-    public enum EtatVehicule { CONFORME, EXPIRE_BIENTOT, A_COMPLETER, NON_CONFORME }
+    /** EN_VERIFICATION : les trois documents sont envoyés, au moins un attend la validation de l'équipe. */
+    public enum EtatVehicule { CONFORME, EXPIRE_BIENTOT, EN_VERIFICATION, A_COMPLETER, NON_CONFORME }
 
     private Conformite() {
     }
@@ -51,18 +52,21 @@ public final class Conformite {
 
         boolean nonConforme = false;
         boolean aCompleter = false;
+        boolean enVerification = false;
         boolean expireBientot = false;
 
         for (TypeDocument type : TypeDocument.values()) {
             switch (etatDocument(parType.get(type), aujourdhui)) {
                 case EXPIRE, REFUSE -> nonConforme = true;
-                case MANQUANT, EN_ATTENTE -> aCompleter = true;
+                case MANQUANT -> aCompleter = true;
+                case EN_ATTENTE -> enVerification = true;
                 case EXPIRE_BIENTOT -> expireBientot = true;
                 case VALIDE -> { }
             }
         }
         if (nonConforme) return EtatVehicule.NON_CONFORME;
         if (aCompleter) return EtatVehicule.A_COMPLETER;
+        if (enVerification) return EtatVehicule.EN_VERIFICATION;
         if (expireBientot) return EtatVehicule.EXPIRE_BIENTOT;
         return EtatVehicule.CONFORME;
     }

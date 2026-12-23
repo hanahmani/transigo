@@ -66,6 +66,26 @@ class ConformiteTest {
     }
 
     @Test
+    void troisDocumentsEnvoyesEnAttenteSontEnVerification() {
+        var attente = List.of(
+                doc(TypeDocument.CERTIFICAT_IMMATRICULATION, StatutDocument.EN_ATTENTE, null),
+                doc(TypeDocument.ASSURANCE, StatutDocument.VALIDE, AUJOURDHUI.plusDays(10)),
+                doc(TypeDocument.CONTROLE_TECHNIQUE, StatutDocument.EN_ATTENTE, AUJOURDHUI.plusMonths(6)));
+        assertEquals(EtatVehicule.EN_VERIFICATION, Conformite.etatVehicule(attente, AUJOURDHUI));
+
+        // Un document manquant ou expiré reste à traiter, même si les autres sont en attente
+        assertEquals(EtatVehicule.A_COMPLETER, Conformite.etatVehicule(attente.subList(0, 2), AUJOURDHUI));
+        var expire = List.of(attente.get(0), attente.get(2),
+                doc(TypeDocument.ASSURANCE, StatutDocument.EN_ATTENTE, AUJOURDHUI.minusDays(1)));
+        assertEquals(EtatVehicule.NON_CONFORME, Conformite.etatVehicule(expire, AUJOURDHUI));
+
+        // Tant que l'équipe n'a pas validé, le véhicule ne peut pas être proposé
+        Vehicule v = new Vehicule();
+        v.getDocuments().addAll(attente);
+        assertFalse(Conformite.estUtilisable(v, AUJOURDHUI));
+    }
+
+    @Test
     void documentRefuseRendLeVehiculeNonConforme() {
         var docs = List.of(
                 doc(TypeDocument.CERTIFICAT_IMMATRICULATION, StatutDocument.REFUSE, null),

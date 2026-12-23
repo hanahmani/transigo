@@ -1,6 +1,7 @@
 package tn.transigo.flotte.dto;
 
 import jakarta.validation.constraints.*;
+import tn.transigo.flotte.AnneeVehicule;
 import tn.transigo.flotte.Conformite;
 import tn.transigo.flotte.Equipement;
 import tn.transigo.flotte.Vehicule;
@@ -45,8 +46,7 @@ public final class FlotteDtos {
             @Size(max = 60) String marque,
             @Size(max = 60) String modele,
 
-            @Min(value = 1970, message = "Année invalide")
-            @Max(value = 2100, message = "Année invalide")
+            @AnneeVehicule
             Integer annee,
 
             @DecimalMin(value = "0.1", message = "La capacité doit être supérieure à 0")

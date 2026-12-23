@@ -73,6 +73,16 @@ npm run dev
 
 > Si le port 3306 est déjà utilisé (XAMPP, WAMP ou MySQL installé localement), arrêtez ce MySQL ou changez le port dans `docker-compose.yml`.
 
+### Tests
+
+```bash
+cd backend
+mvn test
+
+cd frontend
+npm test
+```
+
 ### Tout lancer dans Docker
 
 ```bash

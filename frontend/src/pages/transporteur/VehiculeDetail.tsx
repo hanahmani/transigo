@@ -103,7 +103,7 @@ export default function VehiculeDetail() {
         ) : (
           <span className="text-slate-600">
             {t("flotte.detail.nonUtilisable")}{" "}
-            {!vehicule.disponible ? t("flotte.detail.raisonIndisponible") : t("flotte.detail.raisonDocuments")}
+            {!vehicule.disponible ? t("flotte.detail.raisonIndisponible") : t(vehicule.etatConformite === "EN_VERIFICATION" ? "flotte.detail.raisonVerification" : "flotte.detail.raisonDocuments")}
           </span>
         )}
       </div>

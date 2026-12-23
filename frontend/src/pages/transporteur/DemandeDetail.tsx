@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { Lock, Phone } from "lucide-react";
 import { filApi, offresApi } from "../../api/annonces";
 import { messageErreur } from "../../api/client";
+import { useErreursChamps } from "../../utils/useErreursChamps";
 import { flotteApi } from "../../api/flotte";
 import { useLibelle } from "../../api/referentiel";
 import { BadgeStatutOffre, DetailsService, formatJour, formatPrix, Trajet } from "../../components/annonce/affichage";
@@ -167,6 +168,7 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
 }) {
   const { t } = useTranslation();
   const { libelle } = useLibelle();
+  const { erreurs, lire, signaler } = useErreursChamps();
   const [prix, setPrix] = useState(initiale ? String(initiale.prix) : "");
   const [date, setDate] = useState(initiale?.date ?? (annonce.date < iso(new Date()) ? iso(new Date()) : annonce.date));
   const [heure, setHeure] = useState(initiale?.heure?.slice(0, 5) ?? annonce.heure?.slice(0, 5) ?? "");
@@ -180,10 +182,13 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
 
   async function envoyer(e: FormEvent) {
     e.preventDefault();
-    if (!vehiculeId) return;
+    const notees: Record<string, string> = {};
+    const montant = lire(notees, "prix", t("offres.transporteur.prix"), prix, { min: 1, max: 1000000 });
+    signaler(notees);
+    if (!vehiculeId || montant == null) return;
     setEnvoi(true);
     try {
-      await onEnvoyer({ prix: Number(prix.replace(",", ".")), date, heure: heure || null, vehiculeId, message });
+      await onEnvoyer({ prix: montant, date, heure: heure || null, vehiculeId, message });
     } finally {
       setEnvoi(false);
     }
@@ -201,8 +206,9 @@ function FormulaireOffre({ annonce, vehicules, initiale, onEnvoyer, onAnnuler }:
         <>
           <label className="block">
             <span className="mb-1 block text-sm font-medium">{t("offres.transporteur.prix")} *</span>
-            <input required inputMode="decimal" className={`${inputClass} text-lg font-semibold`} value={prix}
+            <input required inputMode="decimal" aria-invalid={!!erreurs.prix} className={`${inputClass} text-lg font-semibold`} value={prix}
                    placeholder="350" onChange={(e) => setPrix(e.target.value)} />
+            {erreurs.prix && <span role="alert" className="mt-1 block text-xs text-red-700">{erreurs.prix}</span>}
             <span className="mt-1 block text-xs text-slate-500">{t("offres.transporteur.prixAide")}</span>
           </label>
           <div className="grid grid-cols-2 gap-3">

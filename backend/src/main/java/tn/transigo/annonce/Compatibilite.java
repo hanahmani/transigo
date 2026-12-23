@@ -20,6 +20,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Une annonce est « compatible » avec un transporteur si l'un de ses véhicules utilisables (disponible, documents
@@ -80,10 +81,17 @@ public class Compatibilite {
                 && categorie;
     }
 
+    /**
+     * Pays du départ et de l'arrivée, sans doublon. Ne pas utiliser Set.of ici : il lève une exception
+     * quand les deux pays sont identiques, c'est-à-dire pour tout trajet à l'intérieur d'un même pays.
+     */
+    static Set<String> paysConcernes(Annonce a) {
+        return Stream.of(a.getDepart(), a.getArrivee()).map(Lieu::getPays).collect(Collectors.toSet());
+    }
+
     /** Transporteurs à prévenir d'une nouvelle annonce. */
     public List<Long> transporteursCompatibles(Annonce a) {
-        Set<String> pays = Set.of(a.getDepart().getPays(), a.getArrivee().getPays());
-        return profils.candidats(a.getActivite(), pays).stream()
+        return profils.candidats(a.getActivite(), paysConcernes(a)).stream()
                 .filter(id -> compatible(a, de(id)))
                 .toList();
     }

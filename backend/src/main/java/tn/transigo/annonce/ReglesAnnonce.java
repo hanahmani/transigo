@@ -71,6 +71,15 @@ public final class ReglesAnnonce {
                 && req.remorquage().service() == ServiceRemorquage.DEPANNAGE_SUR_PLACE);
     }
 
+    /** Départ et arrivée doivent être deux lieux différents (moins de 20 m d'écart : même lieu). */
+    public static void verifierLieux(Lieu depart, Lieu arrivee) {
+        double km = volOiseauKm(depart.getLat().doubleValue(), depart.getLng().doubleValue(),
+                arrivee.getLat().doubleValue(), arrivee.getLng().doubleValue());
+        if (km < 0.02) {
+            throw erreur("LIEUX_IDENTIQUES", "Le départ et l'arrivée doivent être deux lieux différents");
+        }
+    }
+
     /** Distance à vol d'oiseau (formule de haversine), en km. */
     public static double volOiseauKm(double lat1, double lng1, double lat2, double lng2) {
         double r = 6371.0;

@@ -30,6 +30,7 @@ import MesOffres from "./pages/transporteur/MesOffres";
 import Portefeuille from "./pages/transporteur/Portefeuille";
 import Notifications from "./pages/Notifications";
 import Accueil from "./pages/public/Accueil";
+import Introuvable from "./pages/public/Introuvable";
 import Contact from "./pages/public/Contact";
 import PageLegale from "./pages/public/PageLegale";
 import SuppressionCompte from "./pages/public/SuppressionCompte";
@@ -105,7 +106,7 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Introuvable />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

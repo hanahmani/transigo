@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
-import { messageErreur } from "../../api/client";
+import { erreursChamps, messageErreur } from "../../api/client";
+import { anneeVehiculeMax } from "../../utils/nombre";
+import { useErreursChamps } from "../../utils/useErreursChamps";
 import { dossierApi } from "../../api/dossier";
 import { type VehiculeData } from "../../api/flotte";
 import { useLibelle, useReferentiel } from "../../api/referentiel";
@@ -48,6 +50,7 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
   const [equipements, setEquipements] = useState<Equipement[]>(initial?.equipements ?? []);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  const { erreurs, lire, signaler } = useErreursChamps();
 
   // Les catégories proposées sont celles des activités déclarées dans le profil
   useEffect(() => {
@@ -76,15 +79,24 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
   const maj = (champ: keyof typeof form) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [champ]: e.target.value });
 
-  const nombre = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
-
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     if (!categorie || !activite) {
       setErreur(t("flotte.formulaire.choisirCategorie"));
       return;
     }
+    const notees: Record<string, string> = {};
+    const annee = lire(notees, "annee", t("flotte.formulaire.annee"), form.annee, { min: 1970, max: anneeVehiculeMax(), entier: true });
+    const capaciteTonnes = activite === "BUS" ? null
+      : lire(notees, "capaciteTonnes", t(activite === "REMORQUAGE" ? "flotte.formulaire.chargeRemorquable" : "flotte.formulaire.chargeUtile"),
+        form.capaciteTonnes, { min: 0.1, max: 60 });
+    const volumeM3 = activite === "MARCHANDISE" || activite === "DEMENAGEMENT"
+      ? lire(notees, "volumeM3", t("flotte.formulaire.volume"), form.volumeM3, { min: 0.5, max: 200 }) : null;
+    const nbPlaces = activite === "BUS"
+      ? lire(notees, "nbPlaces", t("flotte.formulaire.places"), form.nbPlaces, { min: 4, max: 100, entier: true }) : null;
+    signaler(notees);
     setErreur(null);
+    if (Object.keys(notees).length) return;
     setEnvoi(true);
     try {
       await onSubmit({
@@ -93,13 +105,14 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
         immatriculation: form.immatriculation,
         marque: form.marque,
         modele: form.modele,
-        annee: nombre(form.annee),
-        capaciteTonnes: activite === "BUS" ? null : nombre(form.capaciteTonnes),
-        volumeM3: activite === "MARCHANDISE" || activite === "DEMENAGEMENT" ? nombre(form.volumeM3) : null,
-        nbPlaces: activite === "BUS" ? nombre(form.nbPlaces) : null,
+        annee,
+        capaciteTonnes,
+        volumeM3,
+        nbPlaces,
         equipements,
       });
     } catch (err) {
+      signaler(erreursChamps(err));
       setErreur(messageErreur(err));
     } finally {
       setEnvoi(false);
@@ -143,7 +156,7 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
             ))}
           </select>
         </Champ>
-        <Champ label={`${t("flotte.formulaire.immatriculation")} *`}>
+        <Champ label={`${t("flotte.formulaire.immatriculation")} *`} erreur={erreurs.immatriculation}>
           <input required minLength={3} maxLength={20} autoCapitalize="characters" className={`${inputClass} uppercase placeholder:normal-case`}
                  placeholder={exemple ? t("flotte.formulaire.exemple", { exemple }) : undefined}
                  value={form.immatriculation} onChange={maj("immatriculation")} />
@@ -156,8 +169,8 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
           <Champ label={t("flotte.formulaire.modele")}>
             <input maxLength={60} className={inputClass} value={form.modele} onChange={maj("modele")} />
           </Champ>
-          <Champ label={t("flotte.formulaire.annee")}>
-            <input type="number" min={1970} max={2100} inputMode="numeric" className={inputClass}
+          <Champ label={t("flotte.formulaire.annee")} erreur={erreurs.annee}>
+            <input type="number" min={1970} max={anneeVehiculeMax()} inputMode="numeric" className={inputClass}
                    value={form.annee} onChange={maj("annee")} />
           </Champ>
         </div>
@@ -168,25 +181,25 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             {activite === "BUS" && (
-              <Champ label={`${t("flotte.formulaire.places")} *`}>
+              <Champ label={`${t("flotte.formulaire.places")} *`} erreur={erreurs.nbPlaces}>
                 <input required type="number" min={4} max={100} inputMode="numeric" placeholder="49"
                        className={inputClass} value={form.nbPlaces} onChange={maj("nbPlaces")} />
               </Champ>
             )}
             {activite === "REMORQUAGE" && (
-              <Champ label={`${t("flotte.formulaire.chargeRemorquable")} *`}>
-                <input required inputMode="decimal" placeholder="3,5" className={inputClass}
+              <Champ label={`${t("flotte.formulaire.chargeRemorquable")} *`} erreur={erreurs.capaciteTonnes}>
+                <input aria-invalid={!!erreurs.capaciteTonnes} required inputMode="decimal" placeholder="3,5" className={inputClass}
                        value={form.capaciteTonnes} onChange={maj("capaciteTonnes")} />
               </Champ>
             )}
             {(activite === "MARCHANDISE" || activite === "DEMENAGEMENT") && (
               <>
-                <Champ label={`${t("flotte.formulaire.chargeUtile")}${activite === "MARCHANDISE" ? " *" : ""}`}>
-                  <input required={activite === "MARCHANDISE"} inputMode="decimal" placeholder="12"
+                <Champ label={`${t("flotte.formulaire.chargeUtile")}${activite === "MARCHANDISE" ? " *" : ""}`} erreur={erreurs.capaciteTonnes}>
+                  <input aria-invalid={!!erreurs.capaciteTonnes} required={activite === "MARCHANDISE"} inputMode="decimal" placeholder="12"
                          className={inputClass} value={form.capaciteTonnes} onChange={maj("capaciteTonnes")} />
                 </Champ>
-                <Champ label={`${t("flotte.formulaire.volume")}${activite === "DEMENAGEMENT" ? " *" : ""}`}>
-                  <input required={activite === "DEMENAGEMENT"} inputMode="decimal" placeholder="20"
+                <Champ label={`${t("flotte.formulaire.volume")}${activite === "DEMENAGEMENT" ? " *" : ""}`} erreur={erreurs.volumeM3}>
+                  <input aria-invalid={!!erreurs.volumeM3} required={activite === "DEMENAGEMENT"} inputMode="decimal" placeholder="20"
                          className={inputClass} value={form.volumeM3} onChange={maj("volumeM3")} />
                 </Champ>
               </>
@@ -219,8 +232,9 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
 
       {erreur && <MessageErreur>{erreur}</MessageErreur>}
 
-      <div className="flex justify-end">
-        <button type="submit" disabled={envoi || !categorie} className={`${bouton} w-full sm:w-auto`}>
+      <div className="flex flex-col items-end gap-2">
+        {!categorie && <p id="raison-categorie" className="text-sm text-slate-500">{t("flotte.formulaire.raisonCategorie")}</p>}
+        <button type="submit" aria-describedby={categorie ? undefined : "raison-categorie"} disabled={envoi || !categorie} className={`${bouton} w-full sm:w-auto`}>
           {envoi ? t("flotte.formulaire.enregistrement") : libelleBouton}
         </button>
       </div>
@@ -228,11 +242,12 @@ export function VehiculeFormulaire({ initial, libelleBouton, onSubmit }: Props) 
   );
 }
 
-function Champ({ label, children }: { label: string; children: ReactNode }) {
+function Champ({ label, erreur, children }: { label: string; erreur?: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
       <span className="mb-1 block text-sm font-medium">{label}</span>
       {children}
+      {erreur && <span role="alert" className="mt-1 block text-xs text-red-700">{erreur}</span>}
     </label>
   );
 }

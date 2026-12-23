@@ -5,8 +5,9 @@ import { LoaderCircle, Route } from "lucide-react";
 import { annoncesApi, type AnnonceData } from "../../api/annonces";
 import { garderAnnonce } from "../../api/annonceEnAttente";
 import { useAuth } from "../../auth/AuthContext";
-import { adresseDuPoint, calculerItineraire, type Adresse, type Itineraire } from "../../api/carte";
-import { messageErreur } from "../../api/client";
+import { adresseDuPoint, calculerItineraire, memeLieu, type Adresse, type Itineraire } from "../../api/carte";
+import { erreursChamps, messageErreur } from "../../api/client";
+import { useErreursChamps } from "../../utils/useErreursChamps";
 import { useLibelle, useReferentiel } from "../../api/referentiel";
 import { CarteTrajet } from "../../components/annonce/CarteTrajet";
 import { ChampAdresse } from "../../components/annonce/ChampAdresse";
@@ -30,8 +31,6 @@ function ceWeekEnd() {
   return dansNJours(jour === 0 || jour === 6 ? 0 : 6 - jour);
 }
 const CRENEAUX = ["06:00", "08:00", "10:00", "14:00", "18:00"];
-
-const nombre = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
 
 /** Formulaire de demande. En accès public, un visiteur le remplit puis crée son compte : la demande est publiée ensuite. */
 export default function NouvelleAnnonce() {
@@ -89,16 +88,21 @@ export default function NouvelleAnnonce() {
   const [optionsBus, setOptionsBus] = useState<ValeurListe<"optionBus">[]>([]);
 
   const [erreur, setErreur] = useState<string | null>(null);
+  const [erreurCarte, setErreurCarte] = useState<string | null>(null);
+  const { erreurs, lire, signaler } = useErreursChamps();
   const [envoi, setEnvoi] = useState(false);
 
   const surPlace = activite === "REMORQUAGE" && serviceRem === "DEPANNAGE_SUR_PLACE";
   const codesPays = useMemo(() => pays.map((p) => p.code), [pays]);
   const categoriesService = categories.filter((c) => c.activite === activite);
 
+  const identiques = !surPlace && !!depart && !!arrivee && memeLieu(depart, arrivee);
+
   // Itinéraire par la route dès que les deux points sont connus
   useEffect(() => {
     setItineraire(null);
-    if (!depart || !arrivee || surPlace) return;
+    setErreurCarte(null);
+    if (!depart || !arrivee || surPlace || memeLieu(depart, arrivee)) return;
     const controle = new AbortController();
     setCalcul(true);
     calculerItineraire(depart, arrivee, controle.signal)
@@ -110,11 +114,18 @@ export default function NouvelleAnnonce() {
 
   /** Un clic sur la carte place le départ, puis l'arrivée. */
   async function clicCarte(p: { lat: number; lng: number }) {
-    const a = await adresseDuPoint(p.lat, p.lng, i18n.language).catch(() => null);
-    if (!a) return;
-    if (!codesPays.includes(a.pays)) return setErreur(t("annonces.adresse.horsZone"));
+    if (depart && (arrivee || surPlace)) return;
+    setErreurCarte(null);
+    let a: Adresse | null;
+    try {
+      a = await adresseDuPoint(p.lat, p.lng, i18n.language);
+    } catch {
+      return setErreurCarte(t("annonces.adresse.pointIndisponible"));
+    }
+    if (!a) return setErreurCarte(t("annonces.adresse.pointInconnu"));
+    if (!codesPays.includes(a.pays)) return setErreurCarte(t("annonces.adresse.horsZone"));
     if (!depart) setDepart(a);
-    else if (!arrivee && !surPlace) setArrivee(a);
+    else setArrivee(a);
   }
 
   if (!activite) {
@@ -132,16 +143,20 @@ export default function NouvelleAnnonce() {
     );
   }
 
-  function details(): Pick<AnnonceData, "marchandise" | "demenagement" | "remorquage" | "bus"> | string {
+  function details(notees: Record<string, string>): Pick<AnnonceData, "marchandise" | "demenagement" | "remorquage" | "bus"> | string {
     switch (activite) {
       case "MARCHANDISE": {
-        const p = nombre(poids);
         if (!conditionnement) return t("annonces.erreurs.conditionnement");
-        if (!p || p <= 0) return t("annonces.erreurs.poids");
+        const tonnes = unitePoids === "t";
+        const p = lire(notees, "poidsKg", `${t("annonces.form.poids")} (${unitePoids})`, poids,
+          tonnes ? { min: 0.001, max: 60 } : { min: 1, max: 60000 });
+        if (p == null && !notees.poidsKg) return t("annonces.erreurs.poids");
         return {
           marchandise: {
-            nature, conditionnement, poidsKg: Math.round(unitePoids === "t" ? p * 1000 : p),
-            volumeM3: nombre(volume), quantite: nombre(quantite), options: optionsFret,
+            nature, conditionnement, poidsKg: Math.round((p ?? 0) * (tonnes ? 1000 : 1)),
+            volumeM3: lire(notees, "volumeM3", t("annonces.form.volume"), volume, { min: 0.1, max: 200 }),
+            quantite: lire(notees, "quantite", t("annonces.form.quantite"), quantite, { min: 1, max: 10000, entier: true }),
+            options: optionsFret,
           },
         };
       }
@@ -150,14 +165,15 @@ export default function NouvelleAnnonce() {
         return {
           demenagement: {
             biens, etageDepart: Number(etageDepart) || 0, ascenseurDepart,
-            etageArrivee: Number(etageArrivee) || 0, ascenseurArrivee, volumeM3: nombre(volume), contenu, options: optionsDem,
+            etageArrivee: Number(etageArrivee) || 0, ascenseurArrivee,
+            volumeM3: lire(notees, "volumeM3", t("annonces.form.volumeEstime"), volume, { min: 1, max: 200 }), contenu, options: optionsDem,
           },
         };
       case "REMORQUAGE":
         if (!vehiculeRem) return t("annonces.erreurs.vehiculeRemorque");
         return { remorquage: { service: serviceRem, vehicule: vehiculeRem, contraintes, passagers: Number(passagers) || 0 } };
       case "BUS": {
-        const p = nombre(places);
+        const p = Number(places);
         if (!p) return t("annonces.erreurs.places");
         if (!voyage) return t("annonces.erreurs.voyage");
         return { bus: { nbPlaces: p, nbBus: Number(nbBus) || 1, voyage, allerRetour, options: optionsBus } };
@@ -171,8 +187,12 @@ export default function NouvelleAnnonce() {
     setErreur(null);
     if (!depart) return setErreur(t("annonces.erreurs.depart"));
     if (!surPlace && !arrivee) return setErreur(t("annonces.erreurs.arrivee"));
-    const d = details();
+    if (identiques) return setErreur(t("erreursApi.LIEUX_IDENTIQUES"));
+    const notees: Record<string, string> = {};
+    const d = details(notees);
+    signaler(notees);
     if (typeof d === "string") return setErreur(d);
+    if (Object.keys(notees).length) return;
     if (utilisateur && utilisateur.role !== "CLIENT") return setErreur(t("annonces.nouvelle.reserveClients"));
     const data: AnnonceData = {
         activite: activite!,
@@ -200,6 +220,7 @@ export default function NouvelleAnnonce() {
       const annonce = await annoncesApi.publier(data);
       navigate(`/client/annonces/${annonce.id}`, { state: { publiee: true } });
     } catch (err) {
+      signaler(erreursChamps(err));
       setErreur(messageErreur(err));
     } finally {
       setEnvoi(false);
@@ -247,7 +268,10 @@ export default function NouvelleAnnonce() {
         </div>
         <CarteTrajet depart={depart} arrivee={surPlace ? null : arrivee} trace={itineraire?.trace} onClic={clicCarte}
                      recherche={false} className="h-64 sm:h-80" />
-        {!surPlace && depart && arrivee && (
+        {(erreurCarte || identiques) && (
+          <p role="alert" className="text-sm text-red-700">{erreurCarte ?? t("erreursApi.LIEUX_IDENTIQUES")}</p>
+        )}
+        {!surPlace && depart && arrivee && !identiques && (
           <p className="flex items-center gap-2 text-sm text-slate-600" aria-live="polite">
             {calcul
               ? <><LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> {t("annonces.form.calcul")}</>
@@ -301,9 +325,9 @@ export default function NouvelleAnnonce() {
               <Choix valeurs={LISTES.conditionnement} valeur={conditionnement} onChange={setConditionnement} libelle={liste("conditionnement")} />
             </Etiquette>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Champ label={t("annonces.form.poids")} requis>
+              <Champ label={t("annonces.form.poids")} requis erreur={erreurs.poidsKg}>
                 <div className="flex">
-                  <input required inputMode="decimal" className={`${inputClass} rounded-e-none`} value={poids}
+                  <input required inputMode="decimal" aria-invalid={!!erreurs.poidsKg} className={`${inputClass} rounded-e-none`} value={poids}
                          placeholder={unitePoids === "kg" ? "800" : "2,5"} onChange={(e) => setPoids(e.target.value)} />
                   <select aria-label={t("annonces.form.unite")} value={unitePoids} onChange={(e) => setUnitePoids(e.target.value as "kg" | "t")}
                           className="rounded-e-lg border border-s-0 border-slate-300 bg-slate-50 px-2 text-sm">
@@ -312,11 +336,11 @@ export default function NouvelleAnnonce() {
                   </select>
                 </div>
               </Champ>
-              <Champ label={t("annonces.form.volume")}>
-                <input inputMode="decimal" className={inputClass} value={volume} placeholder="12" onChange={(e) => setVolume(e.target.value)} />
+              <Champ label={t("annonces.form.volume")} erreur={erreurs.volumeM3}>
+                <input aria-invalid={!!erreurs.volumeM3} inputMode="decimal" className={inputClass} value={volume} placeholder="12" onChange={(e) => setVolume(e.target.value)} />
               </Champ>
-              <Champ label={t("annonces.form.quantite")}>
-                <input inputMode="numeric" className={inputClass} value={quantite} placeholder="4" onChange={(e) => setQuantite(e.target.value)} />
+              <Champ label={t("annonces.form.quantite")} erreur={erreurs.quantite}>
+                <input aria-invalid={!!erreurs.quantite} inputMode="numeric" className={inputClass} value={quantite} placeholder="4" onChange={(e) => setQuantite(e.target.value)} />
               </Champ>
             </div>
             {choixVehicule()}
@@ -336,8 +360,8 @@ export default function NouvelleAnnonce() {
               {blocEtage(t("annonces.recap.aLArrivee"), etageArrivee, setEtageArrivee, ascenseurArrivee, setAscenseurArrivee)}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Champ label={t("annonces.form.volumeEstime")}>
-                <input inputMode="decimal" className={inputClass} value={volume} placeholder="20" onChange={(e) => setVolume(e.target.value)} />
+              <Champ label={t("annonces.form.volumeEstime")} erreur={erreurs.volumeM3}>
+                <input aria-invalid={!!erreurs.volumeM3} inputMode="decimal" className={inputClass} value={volume} placeholder="20" onChange={(e) => setVolume(e.target.value)} />
               </Champ>
             </div>
             <Etiquette texte={t("annonces.form.contenu")}>
@@ -359,7 +383,7 @@ export default function NouvelleAnnonce() {
               <ChoixMultiple valeurs={LISTES.contrainte} valeur={contraintes} onChange={setContraintes} libelle={liste("contrainte")} />
             </Etiquette>
             <div className="grid grid-cols-2 gap-3">
-              <Champ label={t("annonces.form.passagersRemorquage")}>
+              <Champ label={t("annonces.form.passagersRemorquage")} erreur={erreurs.passagers}>
                 <input type="number" min={0} max={8} inputMode="numeric" className={inputClass} value={passagers}
                        onChange={(e) => setPassagers(e.target.value)} />
               </Champ>
@@ -371,11 +395,11 @@ export default function NouvelleAnnonce() {
         {activite === "BUS" && (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Champ label={t("annonces.form.nbPlaces")} requis>
+              <Champ label={t("annonces.form.nbPlaces")} requis erreur={erreurs.nbPlaces}>
                 <input required type="number" min={1} max={500} inputMode="numeric" className={inputClass} value={places}
                        placeholder="45" onChange={(e) => setPlaces(e.target.value)} />
               </Champ>
-              <Champ label={t("annonces.form.nbBus")} requis>
+              <Champ label={t("annonces.form.nbBus")} requis erreur={erreurs.nbBus}>
                 <input required type="number" min={1} max={20} inputMode="numeric" className={inputClass} value={nbBus}
                        onChange={(e) => setNbBus(e.target.value)} />
               </Champ>
@@ -401,7 +425,7 @@ export default function NouvelleAnnonce() {
           </>
         )}
 
-        <Champ label={t("annonces.form.commentaire")}>
+        <Champ label={t("annonces.form.commentaire")} erreur={erreurs.commentaire}>
           <textarea rows={3} maxLength={1000} className={inputClass} value={commentaire}
                     placeholder={t(`annonces.form.commentairePh.${activite}`)} onChange={(e) => setCommentaire(e.target.value)} />
         </Champ>
@@ -449,11 +473,12 @@ export default function NouvelleAnnonce() {
   }
 }
 
-function Champ({ label, requis, children }: { label: string; requis?: boolean; children: ReactNode }) {
+function Champ({ label, requis, erreur, children }: { label: string; requis?: boolean; erreur?: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
       <span className="mb-1 block text-sm font-medium">{label}{requis && " *"}</span>
       {children}
+      {erreur && <span role="alert" className="mt-1 block text-xs text-red-700">{erreur}</span>}
     </label>
   );
 }

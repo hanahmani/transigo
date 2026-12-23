@@ -2,6 +2,7 @@ package tn.transigo.annonce;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -72,11 +73,13 @@ public class AnnonceService {
     private final OffreService offreService;
     private final OffreRepository offres;
     private final NotificationService notifications;
+    private final ApplicationEventPublisher evenements;
     private final Clock clock;
 
     public AnnonceService(AnnonceRepository annonces, UtilisateurRepository utilisateurs, PaysRepository paysRepository,
                           CategorieVehiculeRepository categories, Compatibilite compatibilite, OffreService offreService,
-                          OffreRepository offres, NotificationService notifications, Clock clock) {
+                          OffreRepository offres, NotificationService notifications,
+                          ApplicationEventPublisher evenements, Clock clock) {
         this.annonces = annonces;
         this.utilisateurs = utilisateurs;
         this.paysRepository = paysRepository;
@@ -85,6 +88,7 @@ public class AnnonceService {
         this.offreService = offreService;
         this.offres = offres;
         this.notifications = notifications;
+        this.evenements = evenements;
         this.clock = clock;
     }
 
@@ -106,6 +110,7 @@ public class AnnonceService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "ARRIVEE_REQUISE", "Indiquez le lieu d'arrivée");
             }
             arrivee = lieu(req.arrivee());
+            ReglesAnnonce.verifierLieux(depart, arrivee);
             double volOiseau = ReglesAnnonce.volOiseauKm(depart.getLat().doubleValue(), depart.getLng().doubleValue(),
                     arrivee.getLat().doubleValue(), arrivee.getLng().doubleValue());
             distance = ReglesAnnonce.distanceRetenue(req.distanceKm(), req.dureeMin(), volOiseau);
@@ -136,13 +141,8 @@ public class AnnonceService {
         a.setPublieeLe(Instant.now(clock));
         a = annonces.save(a);
 
-        // Diffusion ciblée : seuls les transporteurs dont la flotte et les zones correspondent sont prévenus
-        List<Long> destinataires = compatibilite.transporteursCompatibles(a);
-        notifications.notifierTous(destinataires, TypeNotification.NOUVELLE_ANNONCE,
-                Map.of("annonce", a.getId().toString(), "activite", a.getActivite().name(),
-                        "depart", ville(depart), "arrivee", ville(arrivee), "date", a.getDateTransport().toString()),
-                "/transporteur/demandes/" + a.getId());
-        log.info("Annonce {} publiée, {} transporteur(s) prévenu(s)", a.getId(), destinataires.size());
+        // Les transporteurs sont prévenus après l'enregistrement : un échec d'envoi n'annule pas l'annonce
+        evenements.publishEvent(new AnnoncePubliee(a.getId()));
         return AnnonceDto.pourClient(a);
     }
 
@@ -294,12 +294,6 @@ public class AnnonceService {
                     "Un type de véhicule choisi ne correspond pas au service");
         }
         return trouvees;
-    }
-
-    /** Premier élément de l'adresse après la rue (souvent la ville), pour le texte des notifications. */
-    private static String ville(Lieu l) {
-        String[] parties = l.getAdresse().split(",");
-        return (parties.length > 1 ? parties[1] : parties[0]).trim();
     }
 
     private Annonce possedee(Long id, Long clientId) {

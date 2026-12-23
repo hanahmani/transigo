@@ -67,7 +67,7 @@ export default function ClientDashboard() {
 
       <div className="mb-8 grid grid-cols-3 gap-3 sm:gap-4">
         <CarteIndicateur titre={t("annonces.tableau.enCours")} valeur={ouvertes?.total} note={t("annonces.tableau.enCoursNote")} />
-        <CarteIndicateur titre={t("annonces.tableau.offres")} note={t("annonces.tableau.offresNote")} />
+        <CarteIndicateur titre={t("annonces.tableau.offres")} valeur={ouvertes?.contenu.reduce((n, a) => n + (a.nbOffres ?? 0), 0)} note={t("annonces.tableau.offresNote")} />
         <CarteIndicateur titre={t("annonces.tableau.confirmees")} valeur={confirmees} note={t("annonces.tableau.confirmeesNote")} />
       </div>
 

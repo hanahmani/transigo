@@ -9,7 +9,7 @@ import { CarteIndicateur } from "../../components/AppLayout";
 import { iconeVehicule } from "../../components/auth/AuthUI";
 import { resumeCapacite } from "../../components/flotte";
 import { Badge, BadgeVehicule, bouton, carte, MessageErreur } from "../../components/ui";
-import { drapeau, type Vehicule } from "../../types";
+import { drapeau, vehiculeATraiter, type Vehicule } from "../../types";
 
 export default function MesVehicules() {
   const { t } = useTranslation();
@@ -22,7 +22,7 @@ export default function MesVehicules() {
   }, []);
 
   const utilisables = vehicules?.filter((v) => v.utilisable).length ?? 0;
-  const aTraiter = vehicules?.filter((v) => v.etatConformite !== "CONFORME").length ?? 0;
+  const aTraiter = vehicules?.filter(vehiculeATraiter).length ?? 0;
 
   return (
     <>

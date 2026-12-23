@@ -83,6 +83,7 @@ const couleursDocument: Record<EtatDocument, Couleur> = {
 const couleursVehicule: Record<EtatVehicule, Couleur> = {
   CONFORME: "vert",
   EXPIRE_BIENTOT: "orange",
+  EN_VERIFICATION: "bleu",
   A_COMPLETER: "gris",
   NON_CONFORME: "rouge",
 };

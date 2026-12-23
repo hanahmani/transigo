@@ -41,8 +41,17 @@ export interface Couche {
 
 // ---------- Sources ----------
 
+/** Style français d'OpenStreetMap : les noms s'affichent en français quand ils existent (sans clé d'API). */
 const PLAN: SourceTuiles = {
-  url: env.VITE_CARTE_PLAN_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  url: env.VITE_CARTE_PLAN_URL ?? "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+  attribution: `Fond de carte &copy; <a href="https://www.openstreetmap.fr">OpenStreetMap France</a>, données ${OSM}`,
+  maxZoom: 20,
+  subdomains: "abc",
+};
+
+/** Style d'origine d'OpenStreetMap : noms dans la langue locale (arabe et tifinagh au Maghreb). */
+const PLAN_LOCAL: SourceTuiles = {
+  url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   attribution: OSM,
   maxZoom: 19,
 };
@@ -124,6 +133,7 @@ export const MODES: Couche[] = [
 // ---------- Couches du menu « Plus » ----------
 
 export const PLUS: Couche[] = [
+  { id: "local", type: "fond", sources: [PLAN_LOCAL] },
   {
     id: "humanitaire", type: "fond",
     sources: [{

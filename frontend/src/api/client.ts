@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import i18n from "../i18n";
 import type { AuthResponse } from "../types";
 
 /** Événement envoyé quand la session ne peut plus être renouvelée (le contexte déconnecte l'utilisateur). */
@@ -20,6 +21,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  config.headers["Accept-Language"] = i18n.language; // messages de validation dans la langue de l'interface
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   return config;
 });
@@ -67,15 +69,29 @@ api.interceptors.response.use(
   },
 );
 
+/** Erreurs de validation du backend, par nom de champ ("marchandise.quantite" devient "quantite"). */
+export function erreursChamps(err: unknown): Record<string, string> {
+  if (!(err instanceof AxiosError)) return {};
+  const erreurs = (err.response?.data as { erreurs?: Record<string, string> } | undefined)?.erreurs ?? {};
+  return Object.fromEntries(Object.entries(erreurs).map(([chemin, message]) => {
+    const champ = chemin.replace(/\[.*?\]/g, "").split(".").pop()!;
+    // « doit être supérieur ou égal à 1 » ne dit pas de quel champ il s'agit : on ajoute son nom
+    const cle = `champsApi.${champ}`;
+    const incomplet = /^\p{Ll}/u.test(message) && i18n.exists(cle);
+    return [champ, incomplet ? i18n.t("validation.duChamp", { champ: i18n.t(cle), message }) : message];
+  }));
+}
+
 /** Transforme une erreur de l'API en message lisible pour l'utilisateur. */
 export function messageErreur(err: unknown): string {
   if (err instanceof AxiosError) {
-    if (!err.response) return "Serveur injoignable. Vérifiez que le backend est démarré.";
-    const data = err.response.data as { message?: string; erreurs?: Record<string, string> } | undefined;
-    if (data?.erreurs) return Object.values(data.erreurs).join(" · ");
+    if (!err.response) return i18n.t("erreursApi.injoignable");
+    const data = err.response.data as { message?: string; code?: string; erreurs?: Record<string, string> } | undefined;
+    if (data?.erreurs) return Object.values(erreursChamps(err)).join(" · ");
+    if (data?.code && i18n.exists(`erreursApi.${data.code}`)) return i18n.t(`erreursApi.${data.code}`);
     if (data?.message) return data.message;
   }
-  return "Une erreur inattendue est survenue.";
+  return i18n.t("erreursApi.inattendue");
 }
 
 /** Code d'erreur métier renvoyé par l'API (ex. "TELEPHONE_NON_VERIFIE"), s'il y en a un. */
